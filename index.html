@@ -434,7 +434,7 @@ function warmOCR(quiet){ocrQuiet=!!quiet&&!ocrP;if(!quiet)ocrQuiet=false;if(!ocr
 const ABS=p=>new URL(p,location.href).href;
 /* all OCR files are served from this site (vendor/ and lang/), so after the first visit they come from the phone's cache and work without internet */
 function mkWorker(lang,logger){
-  return Tesseract.createWorker(lang,1,{workerPath:ABS('vendor/worker.min.js'),workerBlobURL:false,corePath:ABS('vendor/core'),langPath:ABS('lang'),cacheMethod:'none',logger})}
+  return Tesseract.createWorker(lang,1,{workerPath:ABS('vendor/worker.min.js'),workerBlobURL:false,corePath:ABS('vendor/core'),langPath:ABS('lang'),gzip:!window.AndroidBridge,cacheMethod:'none',logger})}
 async function initOCR(){
   if(!window.Tesseract)throw new Error('مكتبة القراءة لم تُحمَّل، أعد فتح الصفحة');
   say('أجهّز قارئ النص…','');pg(.05);

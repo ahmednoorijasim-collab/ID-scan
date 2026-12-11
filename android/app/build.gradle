@@ -24,11 +24,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-
-    // The OCR models are already gzip files: store them as they are.
-    androidResources {
-        noCompress += ['gz']
-    }
 }
 
 dependencies {

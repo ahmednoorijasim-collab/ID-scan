@@ -86,11 +86,12 @@ jobs:
           echo "::notice::$(grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:)" badging.txt | tr '\n' ' ')"
           unzip -l out/IDScan.apk > list.txt
           echo "::notice::lang in APK: $(grep -i 'lang/' list.txt | awk '{print $1, $4}' | tr '\n' ' ')"
-          echo "::notice::lang in assets: $(ls -la android/app/src/main/assets/www/lang | tr '\n' ' ')"
           for f in index.html vendor/tesseract.min.js vendor/worker.min.js vendor/core/tesseract-core-simd-lstm.wasm.js \
-                   vendor/zxing.min.js vendor/jsQR.js vendor/xlsx.mini.min.js lang/ara.traineddata.gz lang/eng.traineddata.gz; do
+                   vendor/zxing.min.js vendor/jsQR.js vendor/xlsx.mini.min.js lang/ara.traineddata lang/eng.traineddata; do
             grep -q "assets/www/$f" list.txt || { echo "::error::missing $f"; fail=1; }
           done
+          # The Android build unpacks .gz files in assets, so the app asks Tesseract for plain files.
+          grep -q "gzip:!window.AndroidBridge" android/app/src/main/assets/www/index.html || { echo "::error::page gzip switch missing"; fail=1; }
           grep -q AndroidBridge android/app/src/main/assets/www/index.html || { echo "::error::page bridge missing"; fail=1; }
           echo "::notice::APK size $(stat -c %s out/IDScan.apk) bytes"
           exit $fail
