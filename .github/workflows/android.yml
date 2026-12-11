@@ -85,6 +85,8 @@ jobs:
           if grep -q "android.permission.INTERNET" badging.txt; then echo "::error::INTERNET permission found"; fail=1; fi
           echo "::notice::$(grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:)" badging.txt | tr '\n' ' ')"
           unzip -l out/IDScan.apk > list.txt
+          echo "::notice::lang in APK: $(grep -i 'lang/' list.txt | awk '{print $1, $4}' | tr '\n' ' ')"
+          echo "::notice::lang in assets: $(ls -la android/app/src/main/assets/www/lang | tr '\n' ' ')"
           for f in index.html vendor/tesseract.min.js vendor/worker.min.js vendor/core/tesseract-core-simd-lstm.wasm.js \
                    vendor/zxing.min.js vendor/jsQR.js vendor/xlsx.mini.min.js lang/ara.traineddata.gz lang/eng.traineddata.gz; do
             grep -q "assets/www/$f" list.txt || { echo "::error::missing $f"; fail=1; }
