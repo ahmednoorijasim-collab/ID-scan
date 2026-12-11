@@ -1,5 +1,5 @@
 /* Offline cache for the voter-card inventory page. Card photos and the table never pass through here: they stay in the page and in the phone's local storage. */
-const CACHE='idscan-v2';
+const CACHE='idscan-v3';
 const SHELL=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',
   'vendor/zxing.min.js','vendor/jsQR.js','vendor/xlsx.mini.min.js','vendor/tesseract.min.js','vendor/worker.min.js',
   'lang/ara.traineddata.gz','lang/eng.traineddata.gz'];

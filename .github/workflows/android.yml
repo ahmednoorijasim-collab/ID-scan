@@ -1,0 +1,48 @@
+name: Build Android APK
+
+# Builds the card scanner as an Android app (unsigned). The page files in the
+# repository root are copied into the app, so the app works with no internet.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'vendor/**'
+      - 'lang/**'
+      - 'icons/**'
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Copy the page into the app
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp -r index.html manifest.webmanifest icons vendor lang android/app/src/main/assets/www/
+
+      - name: Build the APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: id-scan-apk-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 30

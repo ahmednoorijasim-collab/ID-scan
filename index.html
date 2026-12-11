@@ -393,7 +393,7 @@ async function startCam(){
     msg('الكاميرا تعمل. وجّه ظهر البطاقة نحو الإطار.','');go(step);scanLoop();
   }catch(e){camFail()}
 }
-function camFail(){stream=null;$('#camBtn').hidden=true;$('#fileBtn').hidden=false;$('#ph').hidden=false;$('#ph').textContent='لم تُفتح الكاميرا الحية. اسمح للمتصفح باستخدام الكاميرا لهذا الموقع ثم أعد المحاولة، أو استخدم زر التصوير أدناه.';msg('الكاميرا الحية لم تُفتح، لكن التصوير بزر «صوّر» يعمل.','warn')}
+function camFail(){stream=null;$('#camBtn').hidden=true;$('#fileBtn').hidden=false;$('#ph').hidden=false;$('#ph').textContent=window.AndroidBridge?'لم تُفتح الكاميرا الحية. اسمح للتطبيق باستخدام الكاميرا (من إعدادات الهاتف > التطبيقات > جرد البطاقات > الأذونات) ثم أعد المحاولة، أو استخدم زر التصوير أدناه.':'لم تُفتح الكاميرا الحية. اسمح للمتصفح باستخدام الكاميرا لهذا الموقع ثم أعد المحاولة، أو استخدم زر التصوير أدناه.';msg('الكاميرا الحية لم تُفتح، لكن التصوير بزر «صوّر» يعمل.','warn')}
 function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;clearTimeout(loopT);$('#vid').hidden=true;$('#frame').hidden=true;$('#ph').hidden=false;$('#camBtn').hidden=false;$('#fileBtn').hidden=false;$('#stopBtn').hidden=true;$('#snapBtn').hidden=true;go(step)}
 $('#camBtn').onclick=startCam;$('#stopBtn').onclick=stopCam;
 
@@ -522,15 +522,17 @@ $('#xlsBtn').onclick=async()=>{
   const ws=XLSX.utils.aoa_to_sheet(aoa());ws['!cols']=[5,13,11,26,16,12,10,10,10,30,7,7,12,22,17].map(w=>({wch:w}));
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});const name=`جرد-البطاقات-${now().slice(0,10)}.xlsx`;
+  if(window.AndroidBridge){let r='';try{const b=new Uint8Array(buf);let bin='';for(let i=0;i<b.length;i+=0x8000)bin+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));r=String(AndroidBridge.saveFile(btoa(bin),name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))}catch(e){r='err'}if(r==='ok:Download')msg('حُفظ الملف في مجلد التنزيلات (Download) باسم '+name,'ok');else if(r==='ok:share')msg('اختر أين تحفظ الملف أو ترسله.','ok');else msg('تعذّر حفظ الملف. استخدم «نسخ الجدول» والصقه في Excel.','bad');return}
   if(dl){try{await dl.save({filename:name,data:new Blob([buf])});msg('صُدّر الملف.','ok')}catch(e){msg(e&&e.code==='declined'?'أُلغي التصدير.':'تعذّر الحفظ هنا. استخدم «نسخ الجدول» والصقه في Excel.','bad')}return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg('إذا لم يبدأ التنزيل، استخدم «نسخ الجدول» والصقه في Excel.','')}catch(e){msg('التنزيل غير مسموح هنا. استخدم «نسخ الجدول».','bad')}};
 $('#copyBtn').onclick=async()=>{if(!rows.length){msg('الجدول فارغ.','bad');return}
   const tsv=aoa().map(r=>r.map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+  if(window.AndroidBridge){try{AndroidBridge.copyText(tsv);msg('نُسخ الجدول. افتح Excel والصقه في الخلية A1.','ok')}catch(e){msg('النسخ غير مسموح هنا.','bad')}return}
   try{await navigator.clipboard.writeText(tsv);msg('نُسخ الجدول. افتح Excel والصقه في الخلية A1.','ok')}catch(e){msg('النسخ غير مسموح هنا.','bad')}};
 
 render();go(1);
 }
 </script>
-<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>if('serviceWorker' in navigator&&!window.AndroidBridge)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>
