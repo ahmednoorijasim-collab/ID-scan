@@ -1,7 +1,13 @@
 name: Build Android APK
 
-# Builds the card scanner as an Android app (unsigned). The page files in the
-# repository root are copied into the app, so the app works with no internet.
+# Builds the card scanner as an Android app, signs it and publishes it as a
+# GitHub Release. The page files in the repository root are copied into the
+# app, so the app works with no internet.
+#
+# Signing: if the repository secrets SIGNING_KEYSTORE_B64 (a PKCS#12 keystore,
+# base64) and SIGNING_KEYSTORE_PASSWORD exist, they are used, so new versions
+# install over old ones. Without them a new key is made for each build, and a
+# new version only installs after the old app is removed.
 on:
   push:
     branches: [main]
@@ -15,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,8 +47,53 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleRelease
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: id-scan-apk-unsigned
-          path: android/app/build/outputs/apk/release/*.apk
-          retention-days: 30
+      - name: Sign the APK
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          mkdir -p "$RUNNER_TEMP/sign"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "Using the saved signing key"
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sign/ks.p12"
+            export PASS="$KS_PASS"
+          else
+            echo "No saved signing key: making a temporary one"
+            export PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/sign/ks.p12" -storetype PKCS12 \
+              -storepass "$PASS" -keypass "$PASS" -alias idscan -keyalg RSA -keysize 2048 \
+              -validity 14600 -dname "CN=ID Scan, C=IQ"
+          fi
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/sign/aligned.apk"
+          mkdir -p out
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/sign/ks.p12" --ks-pass env:PASS \
+            --out out/IDScan.apk "$RUNNER_TEMP/sign/aligned.apk"
+          "$BT/apksigner" verify --verbose --print-certs out/IDScan.apk
+          rm -rf "$RUNNER_TEMP/sign"
+        shell: bash
+
+      - name: Check the APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging out/IDScan.apk | tee badging.txt | head -20
+          grep -q "package: name='com.ahmednoori.idscan'" badging.txt
+          grep -q "uses-permission: name='android.permission.CAMERA'" badging.txt
+          if grep -q "android.permission.INTERNET" badging.txt; then echo "INTERNET permission found"; exit 1; fi
+          unzip -l out/IDScan.apk > list.txt
+          for f in index.html vendor/tesseract.min.js vendor/worker.min.js vendor/core/tesseract-core-simd-lstm.wasm.js \
+                   vendor/zxing.min.js vendor/jsQR.js vendor/xlsx.mini.min.js lang/ara.traineddata.gz lang/eng.traineddata.gz; do
+            grep -q "assets/www/$f" list.txt || { echo "missing $f"; exit 1; }
+          done
+          grep -q AndroidBridge android/app/src/main/assets/www/index.html
+          ls -la out/
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" out/IDScan.apk --target "${{ github.sha }}" --latest \
+            --title "جرد البطاقات - نسخة أندرويد ${{ github.run_number }}" \
+            --notes "ملف APK لتطبيق جرد البطاقات الانتخابية. التطبيق لا يملك صلاحية الإنترنت، فلا تخرج صور البطاقات ولا الجدول من الهاتف."
