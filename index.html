@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جرد البطاقات الانتخابية</title>
+<meta name="theme-color" content="#4a2c7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: official and calm, a counter clerk's tool used for hours in a warehouse.
+   IDEA: an inventory ledger stamped in election-ink violet.
+   PICTURE: the live camera view with a card-shaped frame is the picture, at the top.
+   COLOUR and TYPE: white ground, ink violet band and buttons, amber only for warnings; IBM Plex Sans Arabic.
+   LAYOUT: one column on a phone (camera, form, table); two columns above 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120c1a);--ink:light-dark(#16121c,#f1ecf7);--mut:light-dark(#5d5568,#b7aec4);--vio:light-dark(#4b1f78,#9d6fd6);--vio2:light-dark(#efe7f8,#241833);--line:light-dark(#ddd5e6,#3a2d4b);--amb:#f2a900;--card:light-dark(#faf8fc,#1b1325);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}
+.top{background:var(--vio);color:#fff;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px}
+.top h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.1;text-wrap:balance}
+.top p{margin:4px 0 0;opacity:.85;font-size:14px}
+.count{text-align:start;font-size:14px;opacity:.95}.count b{display:block;font-size:clamp(32px,8vw,48px);line-height:1;font-variant-numeric:tabular-nums}
+main{max-width:1240px;margin:0 auto;display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.list{grid-column:1/-1}}
+h2{font-size:19px;margin:0 0 10px}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.steps button{border:2px solid var(--line);background:var(--card);color:var(--ink);text-align:start}
+.steps button[aria-pressed=true]{border-color:var(--vio);background:var(--vio2)}
+.steps small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.view{position:relative;aspect-ratio:4/3;background:#0d0a12;border-radius:14px;overflow:hidden;display:grid;place-items:center}
+.view video,.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.view img{object-fit:contain;background:#0d0a12}
+.frame{position:absolute;width:90%;aspect-ratio:1.586;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(13,10,18,.45);pointer-events:none}
+.frame.hit{border-color:var(--amb)}
+.ph{position:relative;color:#d9d0e6;text-align:center;padding:20px;font-size:15px;max-width:30ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,.btn{font:inherit;font-weight:600;min-height:46px;padding:8px 16px;border-radius:10px;border:0;cursor:pointer;background:var(--vio2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri,.btn.pri{background:var(--vio);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+#msg{margin:10px 0 0;min-height:1.6em;font-size:15px;color:var(--mut)}#msg[data-k=ok]{color:var(--vio);font-weight:600}#msg[data-k=bad]{color:var(--err)}#msg[data-k=warn]{color:var(--ink);background:color-mix(in srgb,var(--amb) 30%,transparent);padding:4px 8px;border-radius:6px}
+progress{width:100%;height:8px;accent-color:var(--vio)}progress[hidden]{display:none}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.fields .w{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:3px}
+input[type=text],input[type=search],select{width:100%;font:inherit;font-size:16px;min-height:46px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input.num{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+input.tgt{border-color:var(--vio);box-shadow:0 0 0 2px var(--vio2)}
+.seg{display:flex;gap:6px}.seg label{flex:1;margin:0}.seg input{position:absolute;opacity:0}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:46px;border:1.5px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer}
+.seg input:checked+span{background:var(--vio);color:#fff;border-color:var(--vio)}.seg input:focus-visible+span{outline:3px solid var(--amb)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:40px;font-weight:400;font-size:15px;background:var(--card);border:1px dashed var(--line);padding:4px 10px;text-align:start}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px}.tools .s{flex:1 1 220px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+td.n{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .x{min-height:36px;padding:4px 10px;font-size:14px}
+tr.dup td{background:color-mix(in srgb,var(--amb) 18%,transparent)}
+.empty{padding:26px 10px;text-align:center;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+details summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(13,10,18,.55)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.fields{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.frame.hit{transition:border-color .2s}}
+input.low{border-color:var(--amb);background:color-mix(in srgb,var(--amb) 10%,var(--bg))}
+.fields .t{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--vio);margin:6px 0 -4px;border-top:1px solid var(--line);padding-top:8px}
+.match{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;margin-inline-start:6px;font-weight:600}
+.match.ok{background:var(--vio2);color:var(--vio)}.match.no{background:color-mix(in srgb,var(--amb) 35%,transparent);color:var(--ink)}
+.prev{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.prev figure{margin:0}.prev img{width:100%;border-radius:8px;border:1px solid var(--line);display:block}.prev figcaption{font-size:12px;color:var(--mut)}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+  <div><h1>جرد البطاقات الانتخابية</h1><p>صوّر ظهر البطاقة ثم وجهها، راجع الحقول، واحفظ في الجدول.</p></div>
+  <div class="count"><b id="cnt">0</b>بطاقة في الجدول</div>
+</header>
+<main class="band">
+  <section aria-labelledby="h-scan">
+    <h2 id="h-scan">المسح</h2>
+    <div class="steps">
+      <button id="st1" aria-pressed="true">١ ظهر البطاقة<small>رمز QR ورقم البطاقة</small></button>
+      <button id="st2" aria-pressed="false">٢ وجه البطاقة<small>الاسم والأرقام والمركز</small></button>
+    </div>
+    <div class="view" id="view">
+      <video id="vid" playsinline muted hidden></video>
+      <img id="shot" alt="صورة البطاقة الملتقطة" hidden>
+      <div class="frame" id="frame" hidden></div>
+      <p class="ph" id="ph">اضغط «تشغيل الكاميرا» للمسح الحي، أو «صوّر الظهر» لالتقاط صورة.</p>
+    </div>
+    <div class="bar">
+      <button class="pri" id="camBtn">تشغيل الكاميرا</button>
+      <button class="pri" id="snapBtn" hidden>التقط واقرأ</button>
+      <label class="btn" id="fileBtn"><span id="fileTxt">صوّر الظهر</span><input type="file" id="file" accept="image/*" capture="environment"></label>
+      <button id="stopBtn" hidden>إيقاف الكاميرا</button>
+    </div>
+    <p id="msg" role="status" aria-live="polite"></p>
+    <progress id="prog" max="1" value="0" hidden></progress>
+    <div class="prev" id="prev" hidden>
+      <figure id="pvB" hidden><img alt="ظهر البطاقة بعد القص"><figcaption>الظهر</figcaption></figure>
+      <figure id="pvF" hidden><img alt="وجه البطاقة بعد القص"><figcaption>الوجه</figcaption></figure>
+    </div>
+    <p class="hint">الصورة ممكن تكون مائلة أو مقلوبة، الصفحة تقص البطاقة وتعدّلها. الأفضل ضوء جيد وبدون لمعة على البطاقة.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-form">
+    <h2 id="h-form">بيانات البطاقة <span id="match"></span> <span id="editTag" class="hint" hidden>(تعديل سطر محفوظ)</span></h2>
+    <form id="form" class="fields" autocomplete="off">
+      <div><label for="f-card">رقم البطاقة</label><input type="text" id="f-card" class="num" inputmode="numeric"></div>
+      <div><label for="f-voter">رقم الناخب</label><input type="text" id="f-voter" class="num" inputmode="numeric"></div>
+      <div class="w"><label for="f-name">الاسم الثلاثي</label><input type="text" id="f-name"></div>
+      <div><label for="f-gov">المحافظة</label><input type="text" id="f-gov"></div>
+      <div><label for="f-birth">تاريخ التولد</label><input type="text" id="f-birth" class="num"></div>
+      <div><label for="f-family">رقم العائلة</label><input type="text" id="f-family" class="num" inputmode="numeric"></div>
+      <div><label for="f-reg">رقم مركز التسجيل</label><input type="text" id="f-reg" class="num" inputmode="numeric"></div>
+      <div><label for="f-pcNum">رقم مركز الاقتراع</label><input type="text" id="f-pcNum" class="num" inputmode="numeric"></div>
+      <div><label for="f-station">المحطة</label><input type="text" id="f-station" class="num" inputmode="numeric"></div>
+      <div class="w"><label for="f-pcName">اسم مركز الاقتراع</label><input type="text" id="f-pcName"></div>
+      <div><span style="font-size:14px;font-weight:600">التصنيف</span>
+        <div class="seg" role="radiogroup" aria-label="التصنيف">
+          <label><input type="radio" name="cls" value="عام" checked><span>عام</span></label>
+          <label><input type="radio" name="cls" value="خاص"><span>خاص</span></label>
+        </div></div>
+      <div><label for="f-code">نص رمز QR</label><input type="text" id="f-code" class="num"></div>
+      <div class="w bar" style="margin:0">
+        <button type="submit" class="pri" id="saveBtn">حفظ في الجدول</button>
+        <button type="button" id="clearBtn">بطاقة جديدة</button>
+      </div>
+    </form>
+    <p class="hint">الحقول ذات الإطار البرتقالي قراءتها غير أكيدة، طابقها مع البطاقة.</p>
+  </section>
+
+  <section class="list" aria-labelledby="h-list">
+    <h2 id="h-list">الجدول</h2>
+    <div class="tools">
+      <div class="s"><label for="q">بحث</label><input type="search" id="q" placeholder="رقم أو اسم أو مركز"></div>
+      <button class="pri" id="xlsBtn">تصدير Excel</button>
+      <button id="copyBtn">نسخ الجدول</button>
+    </div>
+    <div class="scroll"><table class="stack" id="tbl">
+      <thead><tr><th>ت</th><th>رقم البطاقة</th><th>رقم الناخب</th><th>الاسم الثلاثي</th><th>مركز الاقتراع</th><th>المحطة</th><th>التصنيف</th><th>الوجه والظهر</th><th></th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+    <p class="empty" id="empty">لا توجد بطاقات بعد. أول بطاقة تحفظها ستظهر هنا.</p>
+    <details>
+      <summary>الإعدادات</summary>
+      <div class="fields" style="margin-top:8px">
+        <div><label for="digits">الأرقام المطبوعة على وجه البطاقة</label>
+          <select id="digits"><option value="auto">تلقائي (إنجليزية أو عربية)</option><option value="en">إنجليزية 0123</option><option value="ar">عربية ٠١٢٣</option></select></div>
+        <div><span style="font-size:14px;font-weight:600;display:block;margin-bottom:3px">مسح كل الجدول</span><button id="wipeBtn" type="button">حذف كل السطور</button></div>
+      </div>
+    </details>
+    <p class="note">كل القراءة تتم داخل هذا الهاتف، ولا تُرسل صور البطاقات ولا بياناتها إلى أي جهة. الجدول محفوظ في هذا المتصفح فقط، لذلك صدّره إلى Excel بعد كل جلسة جرد.</p>
+  </section>
+</main>
+
+<dialog id="dlg"><p id="dlgTxt"></p><div class="bar"><button class="pri" id="dlgOk">نعم</button><button id="dlgNo">إلغاء</button></div></dialog>
+
+<script src="vendor/zxing.min.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="vendor/xlsx.mini.min.js"></script>
+<script src="vendor/tesseract.min.js"></script>
+<script>
+/* card image processing shared by page and tests. img = {width,height,data:RGBA Uint8ClampedArray} */
+(function(root){
+const CW=1586,CH=1000;
+function mk(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}}
+function scaleTo(img,maxW){const s=Math.min(1,maxW/Math.max(img.width,img.height));if(s===1)return {img,s};const w=Math.round(img.width*s),h=Math.round(img.height*s),o=mk(w,h),d=img.data,od=o.data;
+  for(let y=0;y<h;y++){const sy=Math.min(img.height-1,Math.floor(y/s));for(let x=0;x<w;x++){const sx=Math.min(img.width-1,Math.floor(x/s));const i=(sy*img.width+sx)*4,j=(y*w+x)*4;od[j]=d[i];od[j+1]=d[i+1];od[j+2]=d[i+2];od[j+3]=255}}return {img:o,s}}
+/* card = light, greenish/neutral pixels; returns 4 corners [tl,tr,br,bl] in original coords, or null */
+function findCard(img){
+  const {img:sm,s}=scaleTo(img,400),w=sm.width,h=sm.height,d=sm.data,m=new Uint8Array(w*h);
+  let lum=0;for(let i=0;i<w*h;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];lum+=(r+g+b)/3}lum/=w*h;
+  for(let i=0;i<w*h;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    /* light, and not orange/brown: green >= red-12, low-ish saturation or green tint */
+    m[i]=(mx>150&&g>=r-12&&(mx-mn)<90)?1:0}
+  /* keep the largest connected blob */
+  const lab=new Int32Array(w*h).fill(-1);let best=-1,bestN=0,cur=0;const st=new Int32Array(w*h);
+  for(let i=0;i<w*h;i++){if(!m[i]||lab[i]>=0)continue;let sp=0,n=0;st[sp++]=i;lab[i]=cur;
+    while(sp){const p=st[--sp];n++;const x=p%w,y=(p/w)|0;
+      if(x>0&&m[p-1]&&lab[p-1]<0){lab[p-1]=cur;st[sp++]=p-1}if(x<w-1&&m[p+1]&&lab[p+1]<0){lab[p+1]=cur;st[sp++]=p+1}
+      if(y>0&&m[p-w]&&lab[p-w]<0){lab[p-w]=cur;st[sp++]=p-w}if(y<h-1&&m[p+w]&&lab[p+w]<0){lab[p+w]=cur;st[sp++]=p+w}}
+    if(n>bestN){bestN=n;best=cur}cur++}
+  if(bestN<w*h*.08)return null;
+  /* corners by extreme projections */
+  let tl=[0,0,1e9],tr=[0,0,-1e9],br=[0,0,-1e9],bl=[0,0,1e9];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(lab[y*w+x]!==best)continue;const a=x+y,b=x-y;
+    if(a<tl[2])tl=[x,y,a];if(a>br[2])br=[x,y,a];if(b>tr[2])tr=[x,y,b];if(b<bl[2])bl=[x,y,b]}
+  const q=[tl,tr,br,bl].map(p=>[(p[0]+.5)/s,(p[1]+.5)/s]);
+  /* the blob must look like a quadrilateral that covers its own area reasonably */
+  const area=Math.abs(polyArea(q))*s*s;if(area<bestN*.8||area>bestN*1.6)return {quad:q,weak:true,frac:bestN/(w*h)};
+  return {quad:q,weak:false,frac:bestN/(w*h)}}
+function polyArea(q){let a=0;for(let i=0;i<4;i++){const p=q[i],n=q[(i+1)%4];a+=p[0]*n[1]-n[0]*p[1]}return a/2}
+function dist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+/* homography mapping unit rect (0..W,0..H) -> quad */
+function homog(W,H,q){const src=[[0,0],[W,0],[W,H],[0,H]];const A=[],B=[];
+  for(let i=0;i<4;i++){const [x,y]=src[i],[u,v]=q[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  const n=8;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[B[c],B[p]]=[B[p],B[c]];
+    for(let r=0;r<n;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<n;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
+  const hh=B.map((b,i)=>b/A[i][i]);return [...hh,1]}
+function warp(img,q,W,H){const hm=homog(W,H,q),o=mk(W,H),d=img.data,od=o.data,iw=img.width,ih=img.height;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=hm[6]*x+hm[7]*y+hm[8];let u=(hm[0]*x+hm[1]*y+hm[2])/z,v=(hm[3]*x+hm[4]*y+hm[5])/z;
+    u=Math.max(0,Math.min(iw-1.001,u));v=Math.max(0,Math.min(ih-1.001,v));const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,j=(y*W+x)*4;
+    for(let c=0;c<3;c++){const i00=(y0*iw+x0)*4+c,i10=i00+4,i01=i00+iw*4,i11=i01+4;od[j+c]=(d[i00]*(1-fx)+d[i10]*fx)*(1-fy)+(d[i01]*(1-fx)+d[i11]*fx)*fy}od[j+3]=255}
+  return o}
+/* put the card upright: long side horizontal, then orders corners so the card reads correctly */
+function normCard(img){const f=findCard(img);if(!f)return null;let q=f.quad;
+  if(dist(q[0],q[1])+dist(q[2],q[3])<dist(q[1],q[2])+dist(q[3],q[0]))q=[q[3],q[0],q[1],q[2]]; /* portrait: rotate */
+  return {card:warp(img,q,CW,CH),quad:q,weak:f.weak,frac:f.frac}}
+function rot180(img){const o=mk(img.width,img.height),n=img.width*img.height;for(let i=0;i<n;i++){const j=n-1-i;o.data.set(img.data.subarray(i*4,i*4+4),j*4)}return o}
+function crop(img,u0,v0,u1,v1){const x0=Math.max(0,Math.round(u0*img.width)),y0=Math.max(0,Math.round(v0*img.height)),x1=Math.min(img.width,Math.round(u1*img.width)),y1=Math.min(img.height,Math.round(v1*img.height));
+  const w=x1-x0,h=y1-y0,o=mk(w,h);for(let y=0;y<h;y++)o.data.set(img.data.subarray(((y0+y)*img.width+x0)*4,((y0+y)*img.width+x1)*4),y*w*4);return o}
+function meanBox(img,u0,v0,u1,v1,fn){const c=crop(img,u0,v0,u1,v1),d=c.data;let s=0,n=c.width*c.height;for(let i=0;i<n;i++)s+=fn(d[i*4],d[i*4+1],d[i*4+2]);return s/n}
+const greenness=(r,g,b)=>g-(r+b)/2;
+/* front: the portrait photo (right side, grey) is far less green than the same box on the other side */
+function frontUpright(card){const a=meanBox(card,.62,.3,.8,.68,greenness),b=meanBox(card,.2,.32,.38,.7,greenness);return a<=b?card:rot180(card)}
+/* back: the QR square (top right) has the most dark pixels of the two top corners */
+function darkFrac(r,g,b){return Math.max(r,g,b)<110?1:0}
+/* a back has the dark QR square in its top right corner (once upright); a front has the blue emblem there */
+function looksBack(card){const c=crop(card,.76,.05,.95,.32),d=c.data,n=c.width*c.height,mx=new Uint8Array(n);for(let i=0;i<n;i++)mx[i]=Math.max(d[i*4],d[i*4+1],d[i*4+2]);
+  const so=Array.from(mx).sort((a,b)=>a-b),med=so[n>>1];let k=0;for(let i=0;i<n;i++)if(mx[i]<med-70)k++;return k/n>.13}
+function backUpright(card){const a=meanBox(card,.74,.04,.96,.3,darkFrac),b=meanBox(card,.04,.7,.26,.96,darkFrac);return a>=b?card:rot180(card)}
+/* ink image: keeps black print, drops blue labels and green pattern. returns RGBA greyscale, black text on white */
+function ink(img,lo,hi){lo=lo||70;hi=hi||150;const o=mk(img.width,img.height),d=img.data,od=o.data;
+  for(let i=0;i<d.length;i+=4){const mx=Math.max(d[i],d[i+1],d[i+2]);let v=(mx-lo)/(hi-lo)*255;v=v<0?0:v>255?255:v;od[i]=od[i+1]=od[i+2]=v;od[i+3]=255}return o}
+function upscale(img,f){const w=Math.round(img.width*f),h=Math.round(img.height*f),o=mk(w,h),d=img.data,od=o.data;
+  for(let y=0;y<h;y++){const v=Math.min(img.height-1.001,y/f);const y0=v|0,fy=v-y0;for(let x=0;x<w;x++){const u=Math.min(img.width-1.001,x/f),x0=u|0,fx=u-x0,j=(y*w+x)*4;
+    for(let c=0;c<3;c++){const i00=(y0*img.width+x0)*4+c,i10=i00+4,i01=i00+img.width*4,i11=i01+4;od[j+c]=(d[i00]*(1-fx)+d[i10]*fx)*(1-fy)+(d[i01]*(1-fx)+d[i11]*fx)*fy}od[j+3]=255}}return o}
+/* field boxes on an upright front, as fractions of the card (u from left, v from top) */
+const FRONT={
+  gov:{box:[.25,.29,.556,.36],kind:'text'},
+  voter:{box:[.28,.41,.556,.485],kind:'num'},
+  name:{box:[.08,.515,.556,.592],kind:'text'},
+  birth:{box:[.365,.635,.556,.712],kind:'date'},
+  family:{box:[.02,.635,.21,.712],kind:'num'},
+  reg:{box:[.50,.785,.688,.855],kind:'num'},
+  pcNum:{box:[.53,.885,.688,.96],kind:'num'},
+  pcName:{box:[.01,.875,.535,.958],kind:'text'},
+  station:{box:[.02,.76,.23,.89],kind:'station'}};
+const BACK={qr:[.70,.0,1,.36],num:[.02,.03,.42,.2]};
+/* trims an ink image to its dark content, scales the text to about th px high and adds a white margin */
+function tight(img,th,thr){th=th||48;thr=thr||110;const w=img.width,h=img.height,d=img.data,rows=new Int32Array(h),cols=new Int32Array(w);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4]<thr){rows[y]++;cols[x]++}
+  const minR=Math.max(2,w*.004),minC=1;let y0=0,y1=h-1,x0=0,x1=w-1;while(y0<h&&rows[y0]<minR)y0++;while(y1>y0&&rows[y1]<minR)y1--;while(x0<w&&cols[x0]<minC)x0++;while(x1>x0&&cols[x1]<minC)x1--;
+  if(y1-y0<4||x1-x0<4)return null;
+  const c=crop(img,x0/w,y0/h,(x1+1)/w,(y1+1)/h),f=th/c.height,u=upscale(c,f),m=Math.round(th*.4),o=mk(u.width+2*m,u.height+2*m);o.data.fill(255);
+  for(let y=0;y<u.height;y++)o.data.set(u.data.subarray(y*u.width*4,(y+1)*u.width*4),((y+m)*o.width+m)*4);return o}
+/* ink with levels picked from this crop (Otsu on the darkest channel-max), so thin grey digits stay solid */
+function inkAuto(img){const d=img.data,n=img.width*img.height,mx=new Uint8Array(n),h=new Float64Array(256);
+  for(let i=0;i<n;i++){const v=Math.max(d[i*4],d[i*4+1],d[i*4+2]);mx[i]=v;h[v]++}
+  let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=0,t=128;
+  for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,b=wB*wF*(mB-mF)*(mB-mF);if(b>best){best=b;t=i}}
+  const lo=Math.max(0,t-60),hi=Math.min(255,t+12),o=mk(img.width,img.height),od=o.data;
+  for(let i=0;i<n;i++){let v=(mx[i]-lo)/(hi-lo)*255;v=v<0?0:v>255?255:v;od[i*4]=od[i*4+1]=od[i*4+2]=v;od[i*4+3]=255}return o}
+const atobLen=b=>(typeof atob==='function'?atob(b):Buffer.from(b,'base64').toString('binary')).length;
+/* ---- Arabic-Indic digit reader (template match; Tesseract reads these badly) ---- */
+let TS=24,TPL=null;const W1=.1,W2=.8;
+function blurMap(bits){const m=new Float32Array(TS*TS);for(let y=0;y<TS;y++)for(let x=0;x<TS;x++){let s=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=TS||xx>=TS)continue;const w=(dx||dy)?((dx&&dy)?.5:1):2;s+=bits[yy*TS+xx]*w;n+=w}m[y*TS+x]=s/n}return m}
+function loadTpl(list){TS=Math.round(Math.sqrt(atobLen(list[0][3])*8));TPL=list.map(([d,asp,rh,b64])=>{const bin=typeof atob==='function'?atob(b64):Buffer.from(b64,'base64').toString('binary');const bits=new Uint8Array(TS*TS);for(let i=0;i<TS*TS;i++)bits[i]=(bin.charCodeAt(i>>3)>>(7-(i&7)))&1;return {d,asp,rh,m:blurMap(bits)}})}
+function comps(img,thr){const w=img.width,h=img.height,d=img.data,m=new Uint8Array(w*h),lab=new Int32Array(w*h).fill(-1),st=new Int32Array(w*h),out=[];
+  for(let i=0;i<w*h;i++)m[i]=d[i*4]<thr?1:0;
+  for(let i=0;i<w*h;i++){if(!m[i]||lab[i]>=0)continue;const c={x0:1e9,y0:1e9,x1:-1,y1:-1,n:0,px:[]};let sp=0;st[sp++]=i;lab[i]=out.length;
+    while(sp){const p=st[--sp],x=p%w,y=(p/w)|0;c.n++;c.px.push(p);if(x<c.x0)c.x0=x;if(x>c.x1)c.x1=x;if(y<c.y0)c.y0=y;if(y>c.y1)c.y1=y;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const q=yy*w+xx;if(m[q]&&lab[q]<0){lab[q]=out.length;st[sp++]=q}}}
+    out.push(c)}
+  return {list:out,w}}
+function compMap(c,w){const cw=c.x1-c.x0+1,ch=c.y1-c.y0+1,sc=TS/Math.max(cw,ch),nw=Math.max(1,Math.round(cw*sc)),nh=Math.max(1,Math.round(ch*sc)),ox=(TS-nw)>>1,oy=(TS-nh)>>1;
+  const src=new Uint8Array(cw*ch);for(const p of c.px){const x=p%w-c.x0,y=((p/w)|0)-c.y0;src[y*cw+x]=1}
+  const bits=new Uint8Array(TS*TS);for(let y=0;y<nh;y++)for(let x=0;x<nw;x++){const sx0=Math.floor(x/sc),sx1=Math.max(sx0+1,Math.floor((x+1)/sc)),sy0=Math.floor(y/sc),sy1=Math.max(sy0+1,Math.floor((y+1)/sc));let s=0,n=0;
+    for(let yy=sy0;yy<Math.min(ch,sy1);yy++)for(let xx=sx0;xx<Math.min(cw,sx1);xx++){s+=src[yy*cw+xx];n++}bits[(y+oy)*TS+x+ox]=n&&s/n>=.5?1:0}
+  return blurMap(bits)}
+/* img: ink image (dark text on white) holding one line of digits. returns {text, score} (score: mean match distance, lower is better) */
+function readArDigits(img){if(!TPL)return {text:'',score:9};const {list,w}=comps(img,128);if(!list.length)return {text:'',score:9};
+  const H=Math.max(...list.map(c=>c.y1-c.y0+1));let cs=list.filter(c=>{const ch=c.y1-c.y0+1,cw=c.x1-c.x0+1;return ch>=H*.08&&cw>=H*.05&&c.n>=H*H*.004});
+  cs.sort((a,b)=>a.x0-b.x0);const mg=[];for(const c of cs){const p=mg[mg.length-1];if(p){const ov=Math.min(p.x1,c.x1)-Math.max(p.x0,c.x0);if(ov>.5*Math.min(p.x1-p.x0,c.x1-c.x0)){p.x0=Math.min(p.x0,c.x0);p.x1=Math.max(p.x1,c.x1);p.y0=Math.min(p.y0,c.y0);p.y1=Math.max(p.y1,c.y1);p.n+=c.n;p.px=p.px.concat(c.px);continue}}mg.push(c)}
+  const H2=Math.max(...mg.map(c=>c.y1-c.y0+1));let text='',tot=0,lat=0;
+  for(const c of mg){const ch=c.y1-c.y0+1,cw=c.x1-c.x0+1,asp=ch/cw,rh=ch/H2,m=compMap(c,w);let best=9,bd=-1;
+    for(const t of TPL){let s=0;for(let i=0;i<TS*TS;i++)s+=Math.abs(t.m[i]-m[i]);s=s/(TS*TS)+W1*Math.abs(Math.log(asp/t.asp))+W2*Math.abs(rh-t.rh);if(s<best){best=s;bd=t.d}}
+    if(bd>=10){lat++;bd-=10}text+=bd;tot+=best}
+  return {text,score:tot/mg.length,latin:lat/mg.length}}
+/* the station sticker reads "محطة ٢": the number is the part left of the widest gap */
+function stationDigits(img){if(!img)return {text:'',score:9};const w=img.width,h=img.height,d=img.data,col=new Uint8Array(w);for(let x=0;x<w;x++)for(let y=0;y<h;y++)if(d[(y*w+x)*4]<128){col[x]=1;break}
+  let x0=0;while(x0<w&&!col[x0])x0++;let x1=w-1;while(x1>x0&&!col[x1])x1--;let bg=0,bs=-1,run=0;for(let x=x0;x<=x1;x++){if(!col[x]){run++;if(run>bg){bg=run;bs=x-run+1}}else run=0}
+  if(bs<0||bg<h*.12)return {text:'',score:9};const left=crop(img,0,0,bs/w,1);const t=tight(left,48,128);return t?readArDigits(t):{text:'',score:9}}
+/* reads all front fields. ocr(kind,img) -> Promise<{text,conf}>, kind: 'ar' (Arabic line), 'num' (Latin digits and /), 'arline' (Arabic script model, one line) */
+const clean=t=>String(t||'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ًٌٍَُِّْـ]/g,'').replace(/ی/g,'ي').replace(/ک/g,'ك').replace(/[.،,:;|_~«»"'`]+/g,' ').replace(/\s+/g,' ').trim();
+const ndig=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+async function readFrontFields(card,ocr,opt){opt=opt||{};const out={},conf={};
+  for(const [k,f] of Object.entries(FRONT)){if(opt.onField)opt.onField(k);const raw=inkAuto(crop(card,...f.box));const t=tight(raw,48,128);if(!t){out[k]='';conf[k]=0;continue}
+    if(f.kind==='text'){const tw=widenGaps(t,.2,.7);let best={v:'',c:-1};for(const m of ['ar','ar13']){const r=await ocr(m,tw);const v=clean(r.text);if(v&&r.conf>best.c)best={v,c:r.conf}}
+      let v=best.v,c=Math.max(0,best.c);
+      v=fixWords(v);if(k==='gov')v=fixGov(v);if(k==='name')v=fixName(v);out[k]=v;conf[k]=c}
+    else if(f.kind==='station'){const a=stationDigits(t);let v=a.score<.3?a.text:'';let c=v?Math.round(100-a.score*200):0;if(!v){const r=await ocr('arline',t);v=ndig(r.text).replace(/\D/g,'');c=r.conf}out[k]=v;conf[k]=c}
+    else{const t0=tight(dropSpecks(t),48,128)||t;let v='',c=0;if(opt.digits!=='ar'){const r=await ocr('num',t0);v=ndig(r.text).replace(f.kind==='date'?/[^0-9/]/g:/\D/g,'');c=r.conf}
+      const a=readArDigits(t0);
+      if(opt.digits==='ar'||a.latin<.5){if(a.text&&a.score<.2&&f.kind!=='date'){v=a.text;c=Math.round(100-a.score*200)}}
+      else if(v&&f.kind!=='date'&&a.text===v)c=Math.max(c,95);
+      else if((!v||c<50)&&f.kind!=='date'&&a.score<.15){v=a.text;c=Math.round(100-a.score*300)}
+      out[k]=v;conf[k]=c}}
+  return {out,conf}}
+/* splits a tight line image into word images at wide gaps, right to left (Arabic order) */
+function splitWords(img,gapF){gapF=gapF||.2;const w=img.width,h=img.height,d=img.data,col=new Uint8Array(w);for(let x=0;x<w;x++)for(let y=0;y<h;y++)if(d[(y*w+x)*4]<128){col[x]=1;break}
+  let top=h,bot=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4]<128){if(y<top)top=y;if(y>bot)bot=y;break}
+  const th=Math.max(4,(bot-top)*gapF),segs=[];let x=0;while(x<w&&!col[x])x++;let s0=x,run=0;
+  for(;x<w;x++){if(col[x]){if(run>=th){segs.push([s0,x-run]);s0=x}run=0}else run++}
+  if(s0<w)segs.push([s0,w-run]);return segs.reverse().map(([a,b])=>{const m=Math.round(h*.15);return crop(img,Math.max(0,a-m)/w,0,Math.min(w,b+m)/w,1)})}
+/* common words on the cards, to repair typical misreads */
+const GOV=['بغداد-الرصافة','بغداد-الكرخ','البصرة','نينوى','اربيل','السليمانية','دهوك','كركوك','ديالى','الانبار','بابل','كربلاء','النجف','القادسية','المثنى','ذي قار','ميسان','واسط','صلاح الدين','حلبجة'];
+const FIX=[[/ابتدا[تث]ية/g,'ابتدائية'],[/اعدا[دذ]ية/g,'اعدادية'],[/متو[سص]طة/g,'متوسطة'],[/ثانو[يى]ة/g,'ثانوية'],[/مدار[سص]ة/g,'مدرسة']];
+function lev(a,b){const m=a.length,n=b.length,dp=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)dp[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return dp[m][n]}
+function fixGov(v){const k=v.replace(/\s*-\s*/g,'-').replace(/[أإآ]/g,'ا');let best=null,bd=1e9;for(const g of GOV){const d=lev(k,g);if(d<bd){bd=d;best=g}}return bd<=Math.max(2,Math.round(best.length*.3))?best:v}
+function fixWords(v){for(const [re,to] of FIX)v=v.replace(re,to);return v}
+/* rebuilds a line image with its word gaps widened, so the reader puts spaces between words */
+function widenGaps(img,gapF,to){const ws=splitWords(img,gapF);if(ws.length<2)return img;const parts=ws.slice().reverse(),g=Math.round(img.height*(to||.6)),W=parts.reduce((a,p)=>a+p.width,0)+g*(parts.length-1),o=mk(W,img.height);o.data.fill(255);let x=0;
+  for(const p of parts){for(let y=0;y<p.height;y++)o.data.set(p.data.subarray(y*p.width*4,(y+1)*p.width*4),(y*W+x)*4);x+=p.width+g}return o}
+const NAME_I=['علي','هادي','مهدي','زكي','فوزي','صبري','ناجي','راضي','هاني','سامي','حمدي','رمزي','شوقي','لطفي','حلمي','فتحي','صفي','وصفي','رشدي','مجدي','عدي','قصي','لؤي','نوري','شاكري','بدري','صبحي','ساجي','غازي','قاضي','ماضي','باقي','راجي','ناصري','حسني','عوني','كاظمي','جودي','زهري','فخري','نهي','ولي','علوي','مرعي','سعدي','وحيدي','رضي','تقي','نقي','زكي','صافي','شافي','كافي','وافي','عيدي','عبدالهادي','عبدالباقي','عبدالغني','عبدعلي','عبدالعلي','الحسيني','الموسوي','الياسري','العبيدي','الجبوري','الدليمي','الكعبي','الزبيدي','الربيعي','البياتي','الشمري','العزاوي','التميمي','الساعدي','الخفاجي','المالكي','العامري','الحسني','الطائي','الكناني','الجنابي','السعدي','الكبيسي','العاني','اللامي','الفتلاوي','الحلي','الكرخي','البغدادي'];
+const NAME_SET=new Set(NAME_I);
+function fixName(v){return v.split(' ').map(w=>{if(/ى$/.test(w)){const y=w.replace(/ى$/,'ي');if(NAME_SET.has(y)||w==='على')return y}return w}).join(' ')}
+/* back: QR holds "<card number>-<voter number>"; decodeQR(img) -> Promise<string|null> */
+function parseQR(t){const m=ndig(t||'').replace(/\s/g,'').match(/^(\d{6,12})[-_\/](\d{5,12})$/);return m?{card:m[1],voter:m[2]}:null}
+/* removes small specks (colons, dots, dust) from a line of digits */
+function dropSpecks(img){const {list,w}=comps(img,128);if(!list.length)return img;const H=Math.max(...list.map(c=>c.y1-c.y0+1));const o={width:img.width,height:img.height,data:new Uint8ClampedArray(img.data)};
+  const small=list.filter(c=>c.y1-c.y0+1<H*.4),wipe=c=>{for(const p of c.px){o.data[p*4]=o.data[p*4+1]=o.data[p*4+2]=255}};
+  /* a colon is two small marks stacked; a lone small mark at mid height may be the digit zero (٠) and stays */
+  let top=1e9,bot=-1;for(const c of list)if(c.y1-c.y0+1>=H*.6){top=Math.min(top,c.y0);bot=Math.max(bot,c.y1)}if(bot<0){top=0;bot=img.height-1}
+  for(const c of small){const ch=c.y1-c.y0+1,cw=c.x1-c.x0+1,mid=(c.y0+c.y1)/2,pair=small.some(o2=>o2!==c&&Math.min(o2.x1,c.x1)-Math.max(o2.x0,c.x0)>.3*Math.min(cw,o2.x1-o2.x0+1));
+    const zeroLike=!pair&&ch>=H*.09&&mid>top+(bot-top)*.25&&mid<top+(bot-top)*.8&&cw<=ch*2.2;if(!zeroLike)wipe(c)}
+  return o}
+root.CardProc={CW,CH,mk,scaleTo,findCard,warp,normCard,rot180,crop,frontUpright,backUpright,ink,upscale,FRONT,BACK,looksBack,tight,inkAuto,loadTpl,readArDigits,stationDigits,readFrontFields,clean,ndig,splitWords,fixGov,fixWords,widenGaps,fixName,parseQR,dropSpecks};
+})(typeof window!=='undefined'?window:globalThis);
+
+CardProc.loadTpl([[0,1.231,0.314,"AcAAAcAAAfgAAf8AA/+AB//AB//wD//4D//8D//8D//8H//8P//8P//4P//wP//wP//wP//wH//gA//gAf/gAD/gAA/AAAeA"],[1,3.846,0.98,"ACAAADAAAHAAAHAAAHgAAHgAAHgAADwAADwAABwAABwAAB4AAA4AAA4AAA4AAA4AAAYAAAYAAAYAAAYAAAYAAAYAAAYAAAQA"],[2,1.759,1.0,"AgAgAwBgBwBgB4DgB+HAB//AA/+AA/+AAf4AAeAAAOAAAOAAAHAAAHAAAHAAADAAADAAADAAADAAADAAADAAABAAABAAABAA"],[3,1.417,1.0,"AAIQDAYQHAYwHgYwHx9wH//gD//gD//AB+GAB4AAA4AAA4AAA4AAAcAAAcAAAcAAAMAAAMAAAMAAAMAAAMAAAEAAAEAAAEAA"],[4,2.261,1.02,"ABgAADgAAHAAAHAAAOAAAYAAAYAAA+AAA/gAA/wAAfwAAHwAADgAAHAAAOAAAMAAAYAAAcAAAfAAA/4AAf+AAP+AAD8AAA4A"],[5,1.259,0.667,"ADgAAH8AAP+AAf/AA//gB//wB//wD7/wDgf4HAH4HAD4HAB4PAB4PAB4PAB4PgH4P4/wP//wP//wP//gH//gH//AD/8AAfwA"],[6,1.562,0.98,"BAAADgAAD44AD/4AD/4AB/4AAf4AAAYAAAYAAAcAAAcAAAMAAAMAAAOAAAOAAAOAAAPAAAHAAAHgAAHgAADgAADgAABAAABA"],[7,1.471,0.98,"DAAADAAQDgAwDgAwDwBwDwBwB4BgB4DgA4DAAcHAAcGAAOGAAOMAAOMAAHIAAHYAAD4AADwAADwAABwAABgAABgAAAgAAAgA"],[8,1.471,0.98,"ABAAABAAABgAABgAADgAADwAADwAAHwAAG4AAE4AAMcAAMcAAYcAAYOAA4OAAwHABwHgBgHgDgDwDgDwDABwDABwCAAwAAAw"],[9,1.889,1.0,"ADgAAHwAAPwAAf4AAf4AAx4ABg4ABgcAB4cAB/8AB/8AA/8AAf8AAAMAAAMAAAOAAAOAAAPAAAPAAAHAAAHAAAHAAACAAACA"],[4,1.529,1.02,"AAeABA/ADh/gDzAwD2AQD8AAD8AAB+AgB//gA//gAf+AAf4AAeAAAOAAAOAAAOAAAGAAAGAAAGAAAGAAAGAAAGAAAGAAAEAA"],[5,1.633,0.961,"AEAAAGAAAPAAAPgAAPgAAPwAAP4AAH8AAJ+AAY+AAQfAAwPAAgHgBgDgBADgDABgDABgDAhgDhzgD3/AD//AD/+AB+8AA8AA"],[6,1.514,1.039,"AB4AAD8AAH+AAOGAAYAAAwAAAgAABwAQB8BwB/HgA//gAP/gAD+AAB4AADwAAHAAAOAAAcAAA4AAAwAABgAADAAADAAACAAA"],[0,1.267,0.352,"AeAAA/gAA/wAA/4AB/+AB//AB//gD//wH//4H//4H//4P//4P//4P//4P//wP//wP//wP//gB//AAf/AAP/AAD/AAB+AAAcA"],[1,3.6,1.0,"ACAAAHAAAHAAAHgAAPgAAPgAAPwAAHwAAHwAADwAAD4AAB4AAB4AAB4AAA4AAA4AAA4AAA4AAA4AAAYAAAYAAAYAAAYAAAQA"],[2,1.656,0.981,"AwAAAwBgA4BgB8DgB/PgB//AB//AA/+AAf8AAfwAAPAAAPAAAHAAAHAAAHgAAHgAADgAADgAADgAADgAADgAABAAABAAABAA"],[3,1.395,0.981,"AAAwDAYwHgYwHwYwH4/wH//wH//gD//gD//AB/OAB8AAA8AAA8AAAcAAAcAAAeAAAOAAAOAAAOAAAOAAAOAAAOAAAGAAAEAA"],[4,2.16,1.0,"ABgAADgAAHgAAHgAAPAAAMAAAcAAAeAAA/wAA/4AAf4AAPwAADwAAHgAAOAAAMAAAcAAAeAAAfwAA/+AAf+AAP+AAH8AAB8A"],[5,1.267,0.704,"AHgAAP4AAf+AA//AA//gB//gD//wD//wHg/wHAPwHAHwHAD4PABwPABwPgDwPwPwP//wP//wP//gH//gH//AH/+AD/8AAfgA"],[6,1.636,1.0,"BAAADgAAD4YAD/4AD/4AD/4AB/4AAf4AAAcAAAcAAAcAAAcAAAOAAAOAAAPAAAPAAAPgAAPgAAHgAAHgAAHgAADgAADgAABA"],[7,1.459,1.0,"BAAABgAwDgBwDwBwDwBwD4DwD4DgB8HgA8HAA8PAAeOAAeOAAOMAAPcAAHYAAH4AAD4AADwAADwAABwAABgAABgAABgAAAAA"],[8,1.472,0.981,"ABAAABgAABgAADgAADgAADwAADwAAH4AAH4AAG4AAO8AAOcAAceAAceAA8PAA4PAB4HgDwHwDwHwDwDwDgDwDABwDABwAAAw"],[9,1.862,1.0,"ADgAAHwAAP4AAP4AAf4AA74AAw8ABwcABwcAB/8AB/8AA/8AAf8AAH8AAAeAAAeAAAPAAAPAAAPAAAPAAAHAAAHAAAHAAACA"],[4,1.459,1.0,"BgeABh/ABz/gDz/wD/AwD+AAD+AAB/AwA//wA//gAf/AAf+AAfAAAOAAAOAAAPAAAHAAAHAAAHAAAHAAAHAAAGAAACAAACAA"],[5,1.645,0.944,"AMAAAOAAAPAAAfgAAfgAAfwAAf4AAP8AAP+AAZ+AAQfAAwPABgHABgHgDADgDABgDABgDBzgDz/AD//AD//AD/+AB/8AA8AA"],[6,1.421,1.0,"ADwAAH8AAP8AAf+AA4GAAwAABgAABwBwD4DwD+PwB//gA//gAP/AAH8AAHwAAPgAAeAAA8AAA4AABwAADgAADAAAHAAAGAAA"],[0,1.143,0.151,"f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8f//8"],[1,8.833,1.0,"ADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgA"],[2,1.767,1.0,"B//gB//gB//gBwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAA"],[3,1.325,1.0,"HBg4HBg4HBg4HBg4HBg4HBg4HBg4HBg4HDg4Hn7wH//wH+/AHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAA"],[4,2.037,1.038,"AD/AAH/AAf/AAcAAA4AAA4AAA4AAA4AAA4AAAcAAAf4AAP8AAP8AAeAAAcAAA4AAA4AAA4AAA4AAA4AAAcAAAf/AAH/AAD/A"],[5,1.256,1.019,"AHwAAf8AA/+AB4PABwHADgDgDgDgHABwHABwGAAwOAA4OAA4OAA4OAA4OAA4OAA4OAA4OAA4HABwHgDwDwHgB//AA/+AAP4A"],[6,1.963,1.0,"A//AA//AA//AAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHA"],[7,1.205,1.0,"OAAcOAAcHAA4HAA4HAA4DgBwDgBwDgBgBwDgBwDgBwDAAwHAA4HAA4GAAcOAAcOAAcMAAOcAAOcAAOYAAG4AAH4AAHwAADwA"],[8,1.205,1.0,"ADwAAHwAAH4AAH4AAOYAAOcAAOcAAcMAAcOAAcOAA4GAA4HAAwHABwDABwDgBwDgDgBgDgBwDgBwHAAwHAA4HAA4OAAcOAAc"],[9,1.656,1.0,"AD/gAP/gAf/gA8DgA4DgBwDgBwDgBwDgBwDgBwDgB4DgA4DgAf/gAP/gAD/gAADgAADgAADgAADgAADgAADgAADgAADgAADg"],[4,1.293,1.0,"OAAAOAAAOAA4OH84OP84OMA4OcA4OYA4PcB4P+DwP//gO/+AOHwAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAA"],[5,1.562,0.943,"AYAAA8AAAeAAAPAAAHgAADwAAH4AAP8AAecAA8OAA4PABwHABwHADgDgDgDgDgDgDgDgDhDgDjjgDjjgDnzgB+/AB+fAA8OA"],[6,2.0,1.019,"AD/AAH/AAf/AAcAAA4AAA4AAA4AAA4AAA4AAA8AAAeAAAP8AAH8AAD8AAHgAAPAAAOAAAcAAAcAAA4AAA4AAA4AAA4AAA4AA"],[0,0.909,0.189,"AAAA////////////////////////////////////////////////////////////////////////////////////////AAAA"],[1,4.818,1.0,"AHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwA"],[2,1.606,1.0,"D//gD//gD//gD//gD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AAD4AA"],[3,1.128,1.0,"fHw8fHw8fHw8fHw8fHw8fHw8fHx8fHx8fPz8f//4f//4f//wf8/AfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAA"],[4,1.897,1.038,"AD/AAP/AAf/AA//AB+AAB8AAB8AAB8AAB8AAB+AAA/8AAf8AAf8AA/8AB/AAB8AAB8AAB8AAB8AAB+AAA//AAf/AAP/AAD/A"],[5,1.152,1.0,"AP4AAf8AA/+AB//AD8fgH4PwHwHwPgH4PgD4PgD4fAD8fAB8fAB8fAB8fAB8fAB8fAB8fgD4PwH4H8fwH//wD//gA/+AAP4A"],[6,1.71,1.0,"B//gB//gB//gB//gAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPg"],[7,1.128,1.0,"fAB8fAB8fAD4PgD4PgDwPgHwHgHwHwHgHwHgDwPgD4PAD4PAB4fAB4eAB8eAA8eAA8+AA88AAe8AAf8AAf4AAP4AAPwAAPwA"],[8,1.128,1.0,"APwAAPwAAP4AAf4AAf8AAe8AA88AA8+AA8eAB8eAB4eAB4fAD4PAD4PADwPgHwHgHwHgHgHwPgHwPgDwPgD4fAD4fAB8fAB8"],[9,1.472,1.0,"AD/wAP/wA//wB//wB+HwD8HwD4HwD4HwD4HwD4HwD8HwB+PwB//wA//wAf/wAD/wAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHw"],[4,1.128,1.0,"fAAAfAAAfB58fH98fP58fOB8fOB8fMB8f+D8f/P4f//wf//gf//AfP4AfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAA"],[5,1.385,1.019,"AEAAAOAAAfAAAfgAAPwAAH4AAH8AAP+AAf+AA8fAB4fgD4PgDwHgHwHwHwHwHgDwHgDwHhDwHznwHz3wD//gD//gB+/AA8eA"],[6,1.862,1.019,"AD/AAP/AAf/AA/+AB/AAB8AAB8AAB8AAB8AAB+AAA/8AAf8AAP8AAP8AAP4AAfgAAfAAA+AAA+AAB8AAB8AAB8AAB8AAB8AA"],[0,1.077,0.304,"AGAAAHAAAPwAAf8AA/8AA//AA//AB//4D//8D//+H//+P//+f//+f//+f//4D//wB//wAf/wAP/gAH/AAD+AAAcAAAMAAAEA"],[1,3.75,0.978,"ACAAAHAAAHAAAHAAAHgAADgAADgAABwAABwAABwAAA4AAA4AAA4AAA4AAAYAAAYAAAYAAAYAAAYAAAYAAAYAAAYAAAYAAAYA"],[2,1.667,0.978,"AwBgBwBgB4BgB4BgB4DgA//AA//AAf+AAf8AAOAAAOAAAOAAAGAAAHAAAHAAAHAAAHAAAHAAAHAAADAAADAAACAAACAAACAA"],[3,1.5,0.978,"BgYwDgYwDwYwDwYwDwfwB//gB//gA/+AA/gAAcAAAcAAAcAAAMAAAMAAAOAAAOAAAOAAAOAAAGAAAGAAAGAAAGAAAEAAAEAA"],[4,1.714,1.043,"AAgAADgAAHAAAPAAAeAAA4AAAwAABgAABwAAB+AAA/gAAfwAAHwAADgAAGAAAEAAAMAAAIAAAYAAAYAAAfDgAf/AAP+AAD8A"],[5,1.609,0.804,"ABwAAH8AAH+AAP+AAf/AAe/AA8PAA4HAAwHgBwDgBgDgBgDgBgDgDgDgDgDgDgDgDgDgDgHADgPAD//AB/+AB/8AA/4AAPgA"],[6,1.5,0.978,"D/+AD//AD/+AB/+AAAGAAAGAAAGAAAGAAAGAAAGAAAGAAAGAAAGAAAHAAAHAAAHAAAHAAADgAADgAADgAADwAABwAABwAABg"],[7,1.364,0.978,"DAAQDAAQHgA4HgA4HwB4DwBwBwBwB4DgA4DgA8HAAcHAAeGAAeOAAOOAAPMAAHMAAHcAAHYAAD4AAD4AABwAABwAABgAABAA"],[8,1.364,0.978,"ABgAABgAADgAADgAAHwAAHwAAG4AAO4AAM4AAM8AAccAAceAAYeAA4PAAwPABwHgBwHgDgDwDgDwHgB4HAB4HAB4CAAwAAAQ"],[9,1.704,1.0,"AHgAAfwAAf4AA/4AAw4ABgYABgYABwYAB4YAB/8AA/8AAf8AAHMAAAMAAAMAAAMAAAOAAAOAAAPAAAHAAAHAAAHgAADAAACA"],[4,1.552,0.978,"AAcABg+ADh/ADzAADzAAB7ggB//gA//gA//AAf8AAcAAAcAAAMAAAMAAAOAAAOAAAOAAAOAAAGAAAGAAAGAAAEAAAEAAAEAA"],[5,1.586,1.0,"AEAAAGAAAHAAAHgAAHwAAP4AAP8AAc8AAYeAAwOAAwPABgHABgDgDgDgDADgDABgDABgDBBgDBBgDjjgD//AB//AB/+AA8cA"],[6,1.667,0.978,"AHgAAPwAAf8AA/8AAwAABgAABgAABwAABwDgB4HgA//gAf+AAP8AAH4AAHgAAHAAAPAAAeAAAcAAA4AAAwAABwAABgAABAAA"],[0,1.062,0.354,"AcAAAfAAAfgAA/wAB/+AD//AD//gH//wH//4H//8f//+f//+f//+///8///8///4P//wD//wAf/gAP/AAH+AAB+AAA+AAAcA"],[1,3.133,0.979,"ADAAAHAAAPgAAPgAAPwAAPwAAHwAAD4AAD4AAD4AAB8AAB8AAB8AAA8AAA8AAA8AAA8AAA8AAAcAAAcAAAcAAAcAAAcAAAYA"],[2,1.516,0.979,"AwAwBwAwD4BwD4BwD8DwD+PwB//gB//gA//AA/+AAf4AAfAAAfAAAPAAAPAAAPAAAPAAAPAAAPAAAHAAAHAAAHAAAGAAAGAA"],[3,1.469,0.979,"AwQwBwYwDwYwD4YwD4dwD8/wB//wB//wA//gA/zAAfgAAeAAAeAAAeAAAOAAAOAAAOAAAOAAAOAAAGAAAGAAAGAAAGAAAGAA"],[4,1.7,1.062,"ABgAADgAAHgAAPgAAfAAA+AAB8AABwAABwAAB+AAB/gAB/wAA/wAAPgAAHAAAMAAAMAAAYAAAYAAAfPgAf/AAP+AAP8AAH4A"],[5,1.667,0.833,"AA4AAD8AAH+AAH+AAP/AAP/AAf/gAcPgA8HgA4DgA4DgAwDgAwBgBwBgBwBgBwDgBwDgB4PgB//AB//AA/+AA/+AAf4AAHwA"],[6,1.412,1.0,"DgAAD/+AH/+AH/+AH/+AA/8AAAMAAAMAAAMAAAMAAAOAAAOAAAOAAAOAAAOAAAPAAAHAAAHgAAHgAAHwAAHwAADgAADAAAAA"],[7,1.27,0.979,"DAAgHABwPgBwPgD4PwD4PwDwHwHwH4HgD4HgD8PAB8PAB8OAA+eAAecAAecAAPcAAPYAAH4AAHwAAHwAADwAADwAADgAABAA"],[8,1.27,0.979,"ABgAADgAAHgAAHwAAHwAAPwAAP4AAN4AAd8AAc8AAc8AA4+AA4fAB4fAB4PgDwPgDwPwHwHwHgH4PgD4PgD4HAD4DABwAAAg"],[9,1.714,1.0,"AHgAAPwAAf4AA/4AA74ABw8ABg8ABwcABwcAB/8AB/8AA/8AAf8AAH8AAAeAAAOAAAOAAAPAAAPAAAPgAAPgAAHAAAGAAAAA"],[4,1.531,1.021,"AAeAAg/ABw/AD5/gD5wAD5wAD9wwB9/wB//wA//gA//AAf8AAeAAAeAAAOAAAOAAAOAAAOAAAOAAAOAAAGAAAGAAAGAAAGAA"],[5,1.667,1.042,"AEAAAGAAAHAAAHgAAPwAAH4AAH8AAP8AAe+AAceAA4PAA4HAAwHgBwDgBgDgBgBgBghgBhhgBxxgB//gB//gA//AAf/AAOeA"],[6,1.533,0.958,"APgAAf4AA/8AB/+AB/+ADwEADgAADwBwDwHwD8PwD//wB//gA//AAP8AAP4AAPwAAfAAA+AAA8AAB4AADwAADgAADgAABAAA"],[0,1.0,0.273,"ABgAABgAADwAAP8AAP8AA//AB//gB//gH//4H//4P//8////////P///H//+H//8B//4B//wA//gAP/AAP+AAD8AAB4AABwA"],[1,7.714,0.982,"ADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgA"],[2,1.688,0.982,"B//gB//gB//gB4AAA4AAA4AAA8AAAcAAAcAAAeAAAOAAAOAAAPAAAHAAAHAAAHgAADgAADgAABwAABwAAB4AAA4AAA4AAA4A"],[3,1.35,0.982,"Hhw4Hhw4Dhw4Dhx4Dxx4BzzwB//wB//gA4AAA4AAA4AAAcAAAcAAAcAAAOAAAOAAAOAAAHAAAHAAAHgAADgAADgAADwAADwA"],[4,1.931,1.018,"AAIAAA8AAD8AAHwAAPAAAeAAAcAAAcAAAeAAAPAAADgAAB4AAB4AABwAADgAAHAAAOAAAcAAAcAAA4AAA8AAA//AAf/AAH+A"],[5,1.486,1.0,"AD4AAP8AAP+AAcOAA4HAA4HABwDgBwDgBwDgDgBwDgBwDgBwDgBwDgBwDgBwDgBwDgBwDgBwDwDwBwDgB4HgA//AAf+AAH8A"],[6,1.688,0.982,"B//gB//gB//gAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADg"],[7,1.385,0.982,"HABwHgBwDgDwDgDgDgDgBwDgBwHABwHAA4HAA4PAA4OAA4OAAcOAAceAAccAAccAAOcAAO4AAO4AAO4AAH4AAHwAAHwAADwA"],[8,1.385,0.982,"ADwAAHwAAHwAAH4AAO4AAO4AAO4AAOcAAccAAccAAceAAcOAA4OAA4OAA4PAA4HABwHABwHABwDgDgDgDgDgDgDwHgBwHABw"],[9,1.618,1.0,"APwAA/8AB/+AB4OADwHADgHADgHgDgDgDgDgDwDgBwDgB8DgA//gAf/gAAHgAADgAADgAADgAADgAADgAADgAADgAADgAADg"],[4,1.436,1.018,"AB4AHD4AHjBwDjBwDjDwD7ngB//gB//ABx4AA4AAA4AAA4AAAcAAAcAAAcAAAOAAAOAAAOAAAHAAAHAAAHgAAHgAADgAADgA"],[5,1.486,1.0,"ADwAAH8AAP8AAcOAAcHAA4HAA4HABwDgBwDgBwDgDgBwDgBwDgBwDgBwDgBwDgBwDgBwDgBwDhhwDhhwBzzwB//gA//gAeeA"],[6,1.833,1.0,"AD8AAP+AAf+AA8AAA4AAB4AABwAABwAAB4AAA4AAA8CAAePAAP/AAH8AAB4AADwAAHgAAPAAAOAAAcAAA4AAA4AABwAABwAA"],[0,1.045,0.418,"AEAAAOAAAfAAA/wAB/4AD/8AH/+AP//Af//g///w///4f//4P//8P//+H//+D//8B//4A//wAf/gAP/AAH+AAB8AAA4AAAQA"],[1,4.5,0.982,"AHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwA"],[2,1.459,0.982,"D//wD//wD//wD//wD8AAB8AAB8AAB+AAA+AAA+AAA/AAAfAAAfgAAPgAAPgAAPwAAHwAAHwAAH4AAD4AAD4AAD8AAB8AAB+A"],[3,1.205,0.964,"Px58Px58Hx58H558D758D//4D//4B//wB/nAB+AAA+AAA/AAAfAAAfAAAfgAAPgAAPgAAHwAAHwAAH4AAD4AAD8AAD8AAB8A"],[4,1.647,1.018,"AAOAAA+AAD+AAH+AAf8AA/wAA/AAB+AAA/AAAfgAAPwAAH8AAD8AAH4AAPgAA/AAB+AAD8AAD4AAD+BgD//gB//gAf/gAH/A"],[5,1.4,1.018,"ADgAAP4AAf8AA/+AB+/AB8fAB4PAD4PgD4PgD4PgH4HwHwHwHwHwHwHwHwHwHwHwHwHwHwPwH4PwD8fgD//gB//AA/+AAP8A"],[6,1.588,0.982,"D//gD//gD//gD//gAAfgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPg"],[7,1.256,0.982,"PwD4PwH4HwH4H4HwH4HwD4PwD4PgD4PgB8PgB8fAB8fAB8fAA+fAA+eAA++AA++AAe+AAf8AAf8AAP8AAP4AAP4AAH4AAHwA"],[8,1.256,0.982,"AHwAAH4AAP4AAP4AAP8AAf8AAf8AAe+AA++AA++AA++AA+fAB8fAB8fAB8fAB8PgD4PgD4PgD4PwH4HwH4HwHwH4PwH4PwD4"],[9,1.447,1.0,"AP4AA/8AB/+AD//AH8fgH4PgHwPwHwPwHwHwH4HwH8HwD//wB//wB//wAf/wAAPwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHw"],[4,1.273,1.018,"AB8APj8APzh4Hzh4Hzj4H/3wD//wD//gB9/AB8AAB+AAA+AAA+AAA/AAAfAAAfAAAPgAAPgAAPgAAHwAAHwAAH4AAD4AAD4A"],[5,1.4,1.018,"ADgAAP4AAf8AA/+AB+/AB8fAB4PgD4PgD4HgDwHgHwHwHwHwHwHwHwHwHwHwHwHwHwHwHznwHznwH7vwD//gD//gB+/AA8eA"],[6,1.618,1.0,"AH8AAf/AA//AB//AD+OAD8AAD4AAD4AAD4AAD8AAB8HAA/PAAf/gAP/gAD+AAH8AAP4AAPgAAfAAA/AAA+AAB8AAB8AAD4AA"],[0,1.455,0.32,"AMAAAOAAAeAAAfgAAfgAAf8AA/+AB//AB//gB//wB//wB//wD//wD//wD//wD//gB//gA//gAf/gAH/gAD/AAB+AAAeAAAOA"],[1,3.333,1.0,"AEAAAGAAAOAAAPAAAPAAAHgAAHgAADgAABwAABwAABwAAA4AAA4AAAYAAAYAAAYAAAYAAAIAAAIAAAIAAAIAAAIAAAIAAAAA"],[2,1.96,0.98,"AQBAA4BAA8DAA+HAA//AAf+AAP+AAH4AAHAAADgAADgAABgAABgAABwAAAwAAAwAAAwAAAQAAAQAAAQAAAQAAAQAAAQAAAQA"],[3,1.389,1.0,"AAAQCAQQDAYwHg/wH//gH//gD/fAB+AAA4AAA4AAAYAAAcAAAcAAAMAAAMAAAMAAAEAAAEAAAEAAAEAAAEAAAEAAAEAAAEAA"],[4,2.13,0.98,"AAgAABgAADgAAHgAAOAAAMAAAYAAA+AAA/gAA/wAAfwAAHwAABgAADAAAGAAAEAAAMAAAYAAAcAAAfgAAf+AAP+AAD8AAAcA"],[5,1.037,0.56,"AP4AAf+AA//AB//wB//wDh/4HAf8GAH8GAD+MAB+MAA+MAAeYAAOYAAO8AAM+AAM/AAc/4D4///wf//gf//AP/+AD/8AAfgA"],[6,1.679,0.94,"BAAABwMAB/8AB/8AB/8AA/8AAPIAAAEAAAEAAAEAAAEAAAEAAAEAAAEAAAEAAAGAAAGAAAHAAAHAAAHgAAHgAADgAADgAABg"],[7,1.382,0.94,"EAAQGAAwHABwHgBwHgDwHwDwDwDAB4HAA4GAAYOAAcMAAMMAAMIAAGYAAGYAAGQAADwAADwAADgAABgAABgAABgAABgAAAAA"],[8,1.382,0.94,"AAAAADAAADAAADAAADAAAHgAAHgAAEgAAEwAAMwAAM4AAIYAAYYAAYcAA4OAAwOABwHADwHwHgDwHgDwHABwHABwGAAwEAAA"],[9,1.852,1.0,"AHgAAPgAAfwAA/wAAxwAAgwABAYABgYAB54AB/4AB/4AA/IAAAIAAAIAAAIAAAMAAAMAAAMAAAHAAAHAAAHAAAHAAADAAADA"],[4,1.633,0.98,"AA8ADD/ADj4ADngAD+AAD+AAB+AAA/AgA//gAf/AAP+AAOAAAOAAAGAAAGAAACAAACAAACAAACAAACAAAAAAAAAAAAAAAAAA"],[5,1.333,0.8,"AAwAABwAAD4AAH8AAP+AAP+AAf/AAePgA8HgB4DgBwBwDgBwDgAwDAAYDAAYGAAYGAAYHAAYHBgwHzzwH//wD//gD+/gB8eA"],[6,1.885,0.98,"ADwAAH4AAPAAAcAAAYAAAwAAAwAAAwBAA4HAA/+AA/+AAP8AABwAADgAAHAAAHAAAOAAAMAAAYAAAYAAAwAABwAABgAABgAA"],[0,1.1,0.25,"AD8AAD+AAP/AAf/gA//wB//4D//4H//4P//8f//+f//+f//+f//+H//+H//+B//8B//4B//wB//gA//AAf+AAP8AAAwAAAwA"],[1,3.385,1.0,"AEAAAEAAAOAAAPAAAPAAAPAAAPgAAHgAADgAADwAABwAABwAAA4AAA4AAA4AAA4AAAYAAAYAAAYAAAYAAAYAAAYAAAQAAAAA"],[2,2.048,0.977,"AQBAAYBAAYCAA8GAA/+AA/+AAf8AAf4AAPgAAHAAAHAAAHgAADgAADgAABgAABgAABgAABgAABgAAAgAAAgAAAgAAAgAAAAA"],[3,1.536,0.977,"BAAABAAADgQQDwwwD55wD//gD//gB//AA/OAA8AAAcAAAcAAAOAAAOAAAOAAAGAAAGAAAGAAAGAAAGAAACAAACAAAAAAAAAA"],[4,2.048,0.977,"AAQAAAwAABwAADgAAHgAAMAAAIAAAQAAA+AAA/gAA/wAAPwAABgAABAAACAAAEAAAMAAAMAAAfAAAf4AAf/AAH/AAA+AAACA"],[5,1.429,0.682,"AEAAAPAAAPwAAf8AAf+AA//AAj/gBg/gBgPgBADwDABwDAAwCAAwGAAwGAAgGAAgHADAHgHAH//AH/+AD/8AD/4AB/wAAfAA"],[6,1.72,0.977,"BAAABw4AB/4AB/4AB/4AAeIAAAIAAAIAAAMAAAMAAAMAAAMAAAMAAAOAAAOAAAGAAAHAAAHAAAHgAAHgAADAAADAAABAAABA"],[7,1.536,0.977,"AAAQBAAwDgBwDwBwD4DgB4HgA8HAAcOAAcMAAOMAAOIAAGYAAHQAADQAADwAADwAABgAABgAABgAABgAAAgAAAAAAAAAAAAA"],[8,1.5,0.955,"AAAAAAAAAAAAABgAABgAABgAABgAADgAADwAADwAACwAAG4AAGYAAEcAAMcAAMOAAcOAA4PAA4HgBwHwBgDwDgBwDAAgCAAA"],[9,2.095,1.0,"AHAAAPAAAPAAAfgAARgAAxgAAggAAggAAwwAA/wAA/wAA/wAAfYAAAYAAAYAAAYAAAMAAAMAAAOAAAOAAAOAAAGAAAGAAAAA"],[4,1.593,0.977,"BAeABA/ABh/gBxwADzAAD7AAB7AAB//AA/+AA/8AAf8AAfwAAOAAAOAAAOAAAOAAAGAAAGAAAGAAACAAACAAACAAACAAACAA"],[5,1.483,0.977,"AAwAAAwAAB4AAD8AAH8AAO+AAMeAAcPAAYHAAwDgAwBgAgBgBAAwBAAwBAAwCAAQCAAQCAAQCAgQDBwgD//gB//gB//AA8+A"],[6,1.72,0.977,"ADgAAH4AAP4AAcAAAYAAAQAgAQDgAYHgAcfgAf/AAf8AAP4AAHgAAHAAAOAAAOAAAcAAAYAAAQAAAwAAAgAAAgAABAAABAAA"],[0,1.0,0.224,"Af+AA//AB//gD//wH//4P//8f//+////////////////////////////////////////f//+P//8H//4D//wB//gA//AAf+A"],[1,6.0,0.98,"ABwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwA"],[2,2.087,0.98,"AD/AAH/AAf/AAf/AA/AAA+AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AAA8AA"],[3,1.333,0.98,"Dhw4Hjx4Hjx4Hjx4Hjx4Hjx4Hjx4Hjx4H//4H//4H//4H//4HgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAA"],[4,1.633,1.0,"AAwAAB4AAH4AAP4AAfgAA/AAB+AAB4AAB8AAB+AAA/AAAfgAAH4AAH4AAHwAAPgAAfAAA+AAB8AAD4AAD//gD//gD//gB//g"],[5,1.792,0.878,"AABAAAHAAP/AAf/AA//AA//AB8PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4fAB8/AB/+AB/8AB/4AB/wA"],[6,1.778,0.98,"B//gB//gB//gA//gAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHg"],[7,1.5,0.98,"AwDADwDwDwDwD4HgB4HgB4HgA8PAA8PAA8PAA8PAAeeAAeeAAeeAAeeAAP8AAP8AAP8AAP4AAH4AAH4AAH4AADwAADwAADwA"],[8,1.5,0.98,"ADwAADwAADwAAH4AAH4AAH4AAP4AAP8AAP8AAP8AAeeAAeeAAeeAAeeAA8PAA8PAA8PAA8PAB4HgB4HgB4HgD4HwDwDwDwDw"],[9,1.633,1.0,"AH4AAf8AA/+AB//AD8PgD4HgDwHgDwHgDwHgD4HgB+HgB//gA//gAP/gAD/gAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHg"],[4,1.297,0.98,"DgeAHg/AHh9gHjwAHjwAHnwAHnwAHn4AH//4H//4H//4H//wHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAAHgAA"],[5,1.792,0.878,"AABAAAHAAP/AAf/AA//AA//AB8PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4PAB4fAB8/AB/+AB/8AB/4AB/wA"],[6,1.533,0.939,"AD4AAH8AAPAAAeAAAeAAAeAAAeAAAfBwAP/gAP/gAH/gAP8AAPwAAfgAAfAAA8AAA4AAB4AABwAABgAADAAADAAACAAACAAA"],[0,1.0,0.213,"AD+AAH+AAP/AAf/gA//wB//4D//8H///P///f///////////////////f//+P//8H//4D//wB//gA//AAf+AAP8AAH4AADwA"],[1,9.2,0.979,"ADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADgAADAA"],[2,1.917,0.979,"AP/AA//AA//ABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABAAA"],[3,1.278,0.979,"OAA4OBg4ODg4ODg4ODg4ODg4ODw4P//wP//gP8PAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAIAAA"],[4,1.8,0.957,"AD8AAP8AAf8AA8AAA4AABwAABwAAAwAAA4AAA8AAAf4AAP4AAf4AA8AABwAABwAABwAABwAABwAAB4AAA8AAA/+AAP+AAH/A"],[5,1.333,0.851,"ABgAADwAAH4AAP8AAcOAA8PAB4HgBwDgDgBwDgBwDgBwDgBwHAA4HAA4HAA4HAB4HABwHgBwDgBwDwDwD4HgB//AAf+AAP4A"],[6,1.917,0.979,"B/4AB/+AB/+AAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAGA"],[7,1.286,0.957,"OAA4OABwPABwHABwHADgHADgDgDgDgDgDgHABwHABwPABwOAA4OAA4OAA4cAA8cAAccAAc8AAc4AAO4AAPwAAPwAAHwAAHwA"],[8,1.286,0.957,"AHwAAHwAAPwAAPwAAO4AAc4AAc8AAccAA8cAA4cAA4OAA4OABwOABwPABwHADgHADgDgDgDgHADgHADgHABwPABwOABwOAA4"],[9,1.958,1.0,"AD4AAP8AAf+AAcHAA4HAA4DAAwDAAwDAA4DAA4DAA4HAAcHAAf/AAH/AAD3AAADAAADAAADAAADAAADAAADAAADAAADAAACA"],[4,3.4,1.085,"AP4AAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAP4A"],[5,3.4,1.085,"AP4AAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAP4A"],[6,3.4,1.085,"AP4AAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAP4A"],[0,1.0,0.438,"ABgAADwAAH4AAP8AAP8AAf+AA//AB//gH//4P//8f//+////////f//+P//8H//4B//gA//AAf+AAP8AAP8AAH4AADwAABgA"],[1,4.6,0.958,"AHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHwAAHAAAEAA"],[2,1.769,0.958,"AH/gAP/gA//gA//gB//gB+AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB8AAB4AABgAA"],[3,1.122,0.958,"fAB8fDx8fDx8fDx8fDx8fDx8f//8f//8f//4f//wf8fAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAfAAAcAAAQAAA"],[4,1.5,0.938,"AH+AAP+AAf+AA/+AB/+AB+AAD8AAD8AAB8AAB+AAA/8AA/8AA/8AB/8AD8AAD4AAD4AAD8AAD+AAD/+AB//AA//AAf/gAP/w"],[5,1.25,0.833,"ADgAAHwAAf8AAf8AA/+AB+/AD8fgD4PgHwHwHwHwHgDwPgD4PgD4PgD4PgD4PgD4PgD4P4P4H//4H//wD//gD//gA/+AAP4A"],[6,1.769,0.958,"B/4AB/8AB/+AB//AB//gAAfgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAOAAAIA"],[7,1.154,0.938,"fAB8fgD8fgD8PgD4PwH4PwH4HwHwH4PwH4PwD4PgD8fgD8fgB8fAB8fAB+/AB+/AA/+AA/+AA/+AAf8AAf8AAf8AAP4AAP4A"],[8,1.154,0.938,"AP4AAP4AAf8AAf8AAf8AA/+AA/+AA/+AB+/AB+/AB8fAB8fAD8fgD8fgD4PgH4PwH4PwHwHwPwH4PwH4PgD4fgD8fgD8fAB8"],[9,1.714,1.0,"AH4AAP8AAf+AA//AB//gB+fgB8PgB8PgB8PgB8PgB+PgB//gA//gAf/gAP/gAAPgAAPgAAPgAAPgAAPgAAPgAAPgAAOAAAIA"],[4,3.533,1.104,"AP4AAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAP4A"],[5,3.533,1.104,"AP4AAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAP4A"],[6,3.533,1.104,"AP4AAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAIIAAP4A"],[0,1.0,0.176,"////////////////////////////////////////////////////////////////////////////////////////////////"],[1,3.188,1.0,"APAAAPAAAHgAAHgAADwAADwAADwAABwAAB4AAB4AAA4AAA8AAA8AAA8AAA8AAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcA"],[2,1.457,1.0,"DgBwDwBwDwDwB4DwB8DgA+PgA//AA//AAf8AAcAAAcAAAcAAAeAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAA"],[3,1.342,1.0,"Hhw4Hhw4Dxw4Dxx4Bx54B//4B//wA//gA+OAA8AAA8AAAcAAAcAAAcAAAeAAAeAAAeAAAeAAAeAAAeAAAeAAAeAAAeAAAeAA"],[4,1.733,1.02,"AAcAAB8AAH8AAPwAAfAAAcAAA8AAAcAAAfAAAPwAAHwAAfwAA/gAA8AAB4AABwAABwAABwAAB4AAB8BgA//gAf/gAP/AAH4A"],[5,1.576,1.02,"AHwAAP4AAP4AAe8AA8eAA4OAA4OAB4PABwHABwHADwHgDwHgDgDgDgDgDgDgDgDgDwHgDwHgDwHgB4PAB//AA/+AAf8AAP4A"],[6,1.417,1.0,"HAOAH/+AH/+AH/+AAAOAAAOAAAPAAAPAAAPAAAPAAAPAAAPAAAPAAAHAAAHAAAHAAAHgAAHgAAHgAADgAADgAADwAADwAADw"],[7,1.378,1.0,"HABwHgDwDgDgDwHgBwHAB4PAB4PAA4OAA8eAA8cAAccAAc8AAe8AAO4AAP4AAP4AAHwAAHwAAHwAAHwAAHwAAHwAADgAADgA"],[8,1.378,1.0,"ADgAADgAADwAAHwAAHwAAHwAAHwAAHwAAP4AAP4AAO4AAe4AAe8AAccAA8cAA8eAA4OAB4OAB4PABwHADwHgDgDgHgDwHABw"],[9,1.457,1.0,"APgAA/4AB/8AB48ADweADgOADgOADgPADwPAB/PAA//AAf/AAD/AAAHAAAHAAAHgAAHgAAHgAADgAADgAADwAADwAADwAABw"],[4,1.5,1.0,"DwfgDx/gDx5gB5wAB/wAA/wAA//wA//wAf/wAcAAAeAAAeAAAeAAAOAAAOAAAOAAAOAAAOAAAPAAAPAAAPAAAPAAAPAAAPAA"],[5,1.457,1.0,"ADwAAH4AAP8AAP8AAeeAA8PAA4HAB4HgB4HgBwDgDwDwDwDwDwDwDgBwDgBwDgBwDgBwDhhwDzzwDzzwB//gB//gA//AA+fA"],[6,1.821,1.0,"AD8AAH+AAP+AAfAAAeAAAcAAAcAAAcAAAcAAAfDAAP/AAH/AAB/AAD4AAHwAAHgAAPAAAOAAAeAAAcAAA8AAA4AAB4AAB4AA"],[0,0.929,0.255,"AAAA////////////////////////////////////////////////////////////////////////////////////////AAAA"],[1,2.217,1.0,"A/gAAfgAAfwAAfwAAP4AAP4AAP4AAH8AAH8AAH8AAD8AAD+AAD+AAD+AAD+AAD+AAD+AAD+AAD+AAD+AAB+AAB+AAB+AAB+A"],[2,1.085,1.0,"fwD+fwD+P4D+P4H+H+P8H//8H//4D//wD//gD+AAD+AAB+AAB+AAB+AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AA"],[3,1.085,1.0,"fx8+f58+P58+P58+H//+H//+H//8D//4D/nwD+AAD+AAB+AAB+AAB+AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AA"],[4,1.472,1.039,"AAPAAB/AAH/AAf/AA//AA/wAB/AAA/AAA/gAAf8AAP8AA/8AA/8AB/4AD/AAD+AAD8AAD8AAD+AQD//wB//wA//wAf/wAP+A"],[5,1.333,1.02,"AH4AAP8AAf+AA//AB//AB+fgB+fgD8PwD8PwH8P4H8P4H4H4H4H4H4H4H4H4H4P4H8P4H8P4H+fwD//wD//wB//gA//AAP8A"],[6,1.186,1.0,"OADgP//gP//gP//gP//gB/fgAAfgAAfgAAfgAAfgAAfwAAfwAAfwAAfwAAPwAAPwAAPwAAP4AAP4AAP4AAH4AAH8AAH8AAH8"],[7,1.133,1.0,"fwH8fwH8PwP4P4P4H4PwH8fwH8fgD8fgD+/gB+/AB+/AB//AA/+AA/+AA/+AA/8AAf8AAf8AAf8AAf4AAP4AAP4AAP4AAP4A"],[8,1.109,1.0,"AH8AAH8AAP8AAP8AAP8AAP+AAf+AAf+AAf+AAf/AA//AA//AA//gB//gB/fgB+fwD+fwD+PwD8P4H8P4H8H8P4H8P4D+fwD+"],[9,1.159,1.0,"B/4AD/+AH//AP//Af//gfw/gfw/gfwfgfwfgf//wP//wH//wB//wAP/wAAfwAAfwAAP4AAP4AAP4AAP4AAP4AAH8AAH8AAH8"],[4,1.156,1.02,"fwf4fw/4P5/4P5/4H/8AH/8AH//8D//8D//8D//8D+f8B+AAB+AAB+AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AAB/AA"],[5,1.182,1.02,"AH4AAP+AAf/AA//gB//gB+PwD8PwD8H4H4H4H4H8P4D8P4D8P4D8PwD8PwD8PwD8PwD8P7z8P778H//8H//8D//4D//wA+Pg"],[6,1.529,1.02,"AD/AAP/gAf/gA//gA//gA/gAB/AAB/AAA/AAA/gQAf/wAf/wAH/wAD/wAH/AAP8AAfwAA/wAA/gAB/AAB/AAB+AAD+AAD+AA"],[0,1.231,0.314,"ABgAABwAABwAAD8AAH+AAP/AAf/gA//wB//4D//8H//8P//8H//8D//8D//8B//4A//wAf/gAP/AAH+AAD8AABwAABwAABgA"],[1,3.769,0.961,"ACAAACAAAHAAAHAAAHgAADgAADgAABwAABwAABwAAA4AAA4AAA4AAAYAAAYAAAYAAAYAAAYAAAYAAAIAAAIAAAIAAAIAAAIA"],[2,1.852,0.98,"AQBAAwDAB4DAB+PAA//AA/+AAf8AAeAAAOAAAOAAAOAAAOAAAGAAAHAAAHAAAHAAAHAAAHAAADAAADAAADAAADAAADAAADAA"],[3,1.545,1.0,"AAAQBgIQDwYwD4fwB//wA/3wA/jAAfAAAcAAAOAAAOAAAOAAAOAAAGAAAHAAAHAAAHAAADAAADAAADAAADAAADAAADAAADAA"],[4,1.724,0.98,"AHAAAPAAAfAAA8AAAwAABwAABwAAB4AAA+AAAfAAAPgAAHAAAOAAAcAAA4AAAwAABwAABgAABgAABgBgBwPAB/+AA/8AAPwA"],[5,1.533,0.902,"AAwAAD4AAH8AAP+AAf+AAePAA8HgA4DgBwBwDgBwDgAwDAAwDAAwDAAwDAAwDAAwDAAwDABwDgBgBwDgB8fAA/+AAf8AAH4A"],[6,1.351,0.98,"HgeAH/+AH/+AB/uAAAOAAAOAAAOAAAOAAAOAAAGAAAGAAAGAAAGAAAHAAAHAAAHAAADgAADgAADwAABwAAB4AAA4AAAwAAAQ"],[7,1.6,0.941,"BAAADADADgDgDgHgDwHgBwHAB4PAA4OAA4OAAccAAccAAccAAMYAAO4AAO4AAGwAAHwAAHwAAHgAADgAADgAADAAABAAABAA"],[8,1.6,0.941,"ABAAABAAADgAADgAADgAAHgAAHwAAHwAAGwAAO4AAO4AAMYAAccAAccAAccAA4OAA4OAB4PABwHADwHgDgHgDgDgBADABAAA"],[9,1.962,1.0,"AHgAAPgAAfwAAdwAA44AAwYAA4YAA84AA/4AAf4AAAYAAAYAAAYAAAcAAAcAAAcAAAMAAAMAAAOAAAOAAAHAAAHAAAGAAACA"],[4,1.793,1.02,"AB4AAD8AADAAAGAAA2AAB/AAB//AA//AA/8AAfAAAeAAAOAAAOAAAGAAAHAAAHAAAHAAADAAADAAADAAADAAADAAABAAABAA"],[5,1.667,0.98,"ABAAADgAADwAADwAAD4AAD8AAHcAAOOAAOOAAcHAAcHAA4DAA4DgBwDgBwBgBwBgBgBgBgBgBgBgBhjgB33gB//gA+fAAcOA"],[6,2.125,1.0,"ADwAAH4AAPIAAcAAA4AAA4AAA4GAA8OAA/+AAf8AAH4AADwAADgAAHAAAHAAAOAAAOAAAcAAAcAAAYAAA4AAAwAAAwAAAgAA"],[0,1.188,0.358,"ABAAABgAADwAAH4AAP8AAf+AA//AB//gD//gH//wH//4P//8P//8H//4D//wB//gB//gA//AAf+AAP8AAH4AADwAABgAABAA"],[1,3.125,0.943,"ACAAAHAAAHAAAPgAAPgAAHwAAHwAADwAAD4AAD4AAB4AAB8AAB8AAA8AAA8AAA8AAA8AAAcAAAcAAAcAAAcAAAMAAAMAAAMA"],[2,1.767,1.0,"AABAAYBgA8DgA+DgB/PgB//gA//gAf/AAf+AAfAAAPAAAPAAAPAAAPAAAHgAAHgAAHgAAHgAAHgAADgAADgAADgAADgAABgA"],[3,1.444,0.981,"BAAADgYwHw4wH49wD9/wD//wB//wB/3gB/AAA+AAA+AAAeAAAeAAAeAAAfAAAPAAAPAAAPAAAPAAAHAAAHAAAHAAAHAAADAA"],[4,1.645,0.962,"AHAAAfAAA/gAB/gAB4AADwAADwAAD4AAD+AAB/AAA/gAAfgAAeAAA8AAB4AADwAADgAADgAADgBADwfgD//AD/+AA/8AAfwA"],[5,1.412,0.906,"ABgAAD4AAP8AAf8AAf+AA//AB8PAB4HgDwDgDwDwHgDwHgBwHABwHABwHABwHADwHgDwHgHgDwPgD8/AB//AA/+AAf8AAPwA"],[6,1.368,0.981,"HAAAH/+AH/+AD/+AB/+AAeeAAAeAAAeAAAeAAAOAAAOAAAPAAAPAAAPAAAPAAAHgAAHwAAHwAAD4AAD4AAB4AAA4AAAwAAAQ"],[7,1.531,0.925,"AAAABgAgBgBgDwDwD4DwD4HwB8HgA8HAA8PAAeOAAOOAAOeAAHcAAHcAAH4AAD4AAD4AADwAABwAABwAABwAABgAAAgAAAgA"],[8,1.625,0.981,"ABAAABAAADgAADgAAHwAAHwAAHwAAP4AAO4AAO4AAe8AAccAAccAA8eAA4eAB4PAB4PADwHgDwHgDwHgDgDgBgDABABAAABA"],[9,1.733,0.981,"APAAAfgAAfwAA/wAB54ABw4AB44AB/4AB/4AA/8AAf8AAA8AAA8AAA8AAAcAAAcAAAeAAAeAAAfAAAPgAAPgAAHgAADAAABA"],[4,1.645,0.962,"AB8AAD+AAn/AB/CAB/AAD/AAD/3gB//gB/+AA/wAA+AAAeAAAfAAAPAAAPAAAPAAAHAAAHgAAHgAAHgAADgAADgAADgAADAA"],[5,1.471,0.943,"AAgAABwAAB4AAB4AAB8AAD+AAH+AAHPAAOPAAMHgAcHgA4DgA4DgBwDwBwDwBwBwDgBwDgBwDgBwDjjwD//gB//gB//AA8eA"],[6,1.926,0.981,"AB4AAH8AAP+AAfEAAeAAA8AAA8HAA//AA//AAf/AAH8AAB4AADwAADgAAHgAAHAAAOAAAOAAAMAAAcAAAYAAAYAAAQAAAQAA"],[10,1.463,1.0,"AH4AAf+AAeeAA4HAB4HABwDgBwDgDwDwDwDwDgBwDgBwDgBwDgBwDgBwDgBwDwDwDwDwBwDgBwDgB4HAA4HAAeeAAf+AAH4A"],[11,1.657,0.967,"APwAB/wAB/wABBwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAABwAAD4AB//gB//g"],[12,1.595,0.983,"AfwAB/8AD8+ADgPACAHAAAHgAADgAAHgAAHgAAHAAAPAAAeAAA8AAA4AABwAADgAAHgAAPAAAeAAA8AAB4AAD4AAD//gD//g"],[13,1.579,1.0,"Af4AB/8AB4+ABAPAAAHgAAHgAAHgAAHgAAHAAAOAAP8AAP8AAA+AAAPAAAHgAADgAADgAADgAADgAAHgCAPADw+AD/8AA/wA"],[14,1.381,0.967,"AA+AAA+AAB+AAB+AAD+AAHOAAGOAAOOAAcOAAYOAA4OABwOABwOADgOAHAOAHAeAH//wH//wAAeAAAOAAAOAAAOAAAOAAAOA"],[15,1.553,0.983,"B/+AB/+ABwAABwAABwAABwAABwAABwAAB/4AB/8ABw+AAAPAAAHAAAHgAADgAADgAADgAADgAAHgAAHADAPADx+AD/8AA/wA"],[16,1.5,1.0,"AD/AAP/AAfHAA8AAA4AABwAABwAADgAADj4ADv+AD+fAD4HgDwDgDwDwDwBwDwBwDwBwDwBwBwDwBwDgA4HgA+fAAP+AAH8A"],[17,1.568,0.967,"D//gD//gAAPgAAHAAAPAAAPAAAOAAAeAAAcAAAcAAA4AAA4AAB4AABwAABwAADwAADgAADgAAHgAAHAAAPAAAOAAAOAAAeAA"],[18,1.5,1.0,"AP8AAf+AA+fgB4HgBwDwBwDwBwDwBwDwB4DgA8HAAf+AAP+AA+fAB4DgBwDwDwBwDgBwDgBwDwBwDwDwB4DgA+fgAf/AAP8A"],[19,1.5,1.0,"AP4AAf8AA+eAB4HABwDgDwDgDgDwDgDwDgDwDgDwDwDwDwDwB4HwA+fwAf9wAHxwAADwAADgAADgAAHAAAPAA4+AA/8AA/wA"],[10,1.25,1.0,"AP4AA/+AB//AD//gD8fgH4PwHwPwPwH4PwH4PwH4PwH4PwH4PwH4PwH4PwH4PwH4PwH4HwPwH4PwD8fgD//gB//AA/+AAP4A"],[11,1.415,0.967,"A/4AH/4AH/4AH/4AH/4AEH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AAH4AH//wH//wH//wH//wH//w"],[12,1.372,0.983,"A/4AH/+AH//AH//gHg/gGAfwAAPwAAPwAAPwAAfgAAfgAA/AAB+AAD8AAH4AAPwAAfgAB/AAD+AAH+AAH//wH//wH//wH//w"],[13,1.364,1.0,"B/8AD//AD//gD//wDAf4AAP4AAP4AAPwAAPwAA/gAf/AAf/AAf/gAf/wAAP4AAH4AAH4AAH4EAP4HAf4H//wH//gH//AD/8A"],[14,1.208,0.967,"AB/gAB/gAD/gAH/gAP/gAP/gAf/gA+/gA8/gB8/gD4/gDw/gHg/gPg/gPA/gP//8P//8P//8P//8AA/gAA/gAA/gAA/gAA/g"],[15,1.341,0.983,"D//gD//gD//gD//gD4AAD4AAD4AAD4AAD/8AD//AD//gD//wDAf4AAP4AAH4AAH4AAH4AAP4EAP4Hg/wH//wH//gH/+AA/4A"],[16,1.304,1.0,"AD/gAP/wAf/wA//wB/AwD8AAD4AAD4AAH58AH//AH//gH//wH+P4H8H4H4H4H4D4H4D4D4H4D8H4B+PwB//wA//gAf/AAH8A"],[17,1.318,0.967,"H//4H//4H//4H//4H//4AAPwAAPwAAfgAAfgAA/AAA/AAB/AAB+AAB+AAD8AAD8AAH4AAH4AAPwAAPwAAfgAAfgAAfgAA/AA"],[18,1.304,1.0,"AP8AA//AB//gD//wD8PwH4HwH4HwD4HwD8PwB//gA//AAf+AB//gD8fwH4H4H4H4HwH4H4H4H4H4H8P4D//wB//gA//AAP8A"],[19,1.277,1.0,"Af4AA/+AD//AD//gH4fgP4PwPwPwPwPwPwP4PwP4P4P4P4f4H//4D//4B//4Afn4AAHwAAPwAAfgCA/gD//AD/+AD/8AD/wA"],[10,1.553,1.0,"AHwAAf8AAf+AA8eAB4PABwHABwHADgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgBwHABwHABwHAA4OAAe8AAf8AAHwA"],[11,2.85,0.966,"AAMAAAcAAAcAAA8AAH8AAP8AAP8AAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcA"],[12,1.5,0.966,"AH8AAf+AA//AB8PgB4DwBwDwDwBwDgBwAABwAADwAADgAAHAAAeAAB8AAH4AAPgAAeAAA4AABwAABwAADgAAD//wD//wD//w"],[13,1.595,1.0,"AP4AAf8AA/+AB4PABwHADwHgDgDgAAHgAAHAAAeAAD8AAD8AAD/AAAHgAADgAADgAADgDgDgDgDgDgHgB4PAB//AA/8AAP4A"],[14,1.425,0.966,"AAMAAAcAAA8AAA8AAB8AAD8AAHcAAHcAAOcAAccAA4cAA4cABwcADgcAHAcAHAeAH//wH//wH//wAAcAAAcAAAcAAAcAAAcA"],[15,1.553,1.0,"A//AA//AA//AAwAAAwAAAwAABwAABwAAB34AB/+AB//ABwPAAAHgAADgAADgAADgAADgAADgDgDgDwHAB4PAB/+AA/8AAPwA"],[16,1.553,1.0,"AH4AAP8AAf+AA8PAA4HABwDgBwAABgAADgAADn8ADv+AD+fAD4HADwHgDgDgDgDgDgDgBgDgBwDgBwHAA8PAA/+AAf8AAH4A"],[17,1.5,0.966,"D//wD//wD//wAADgAADAAAHAAAOAAAMAAAcAAAYAAA4AAAwAABwAABgAADgAADAAAHAAAHAAAOAAAOAAAOAAAOAAAcAAAcAA"],[18,1.553,1.0,"AP4AAf8AA/+AB4PABwHABwHABwHABwHAB4PAA/+AAf8AAf8AB8fABwHADgDgDgDgDgDgDgDgDgDgDwHgB4PAA/+AAf8AAP4A"],[19,1.553,1.0,"APwAAf8AA/+AB4OABwHADgHADgDADgDgDgDgDgDgDwHgBwPgB8/gA/7gAfzgAADgAADgAAHABgHABwOAB4eAA/8AAf4AAPwA"],[10,1.528,0.982,"AD4AAMMAAYGAA4HABwDgBwDgBwDgDwDwDwDwDwDwDwDwDwDwDwDwDwDwDwDwDwDwDwDwBwDgBwDgBwDgA4HAAYGAAMMAAD4A"],[11,2.348,0.964,"AAwAADwAAHwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAADwAAH4A"],[12,1.5,0.964,"AHwAAf8AA/+AAgfABAPABAHACAHAAAHAAAHAAAGAAAGAAAMAAAMAAAYAAAwAAAgAABAAACAAAEAAAMAQAYAwA//gB//gD//A"],[13,1.719,0.982,"AH4AAP8AAYeAAwOAAgHAAAHAAAGAAAGAAAMAAAYAAA8AAD+AAA/AAAPgAAHgAADgAADgAADgAADgAADAAAGAB4MAB/4AA/gA"],[14,1.432,0.946,"AAMAAAMAAAcAAA8AAB8AABcAACcAAEcAAMcAAIcAAQcAAwcABgcABAcACAcAGAcAH//wH//wAAcAAAcAAAcAAAcAAAcAAAcA"],[15,1.75,1.0,"AAAgAH/gAH/AAMAAAIAAAYAAAcAAAfgAA/4AAH+AAA+AAAPAAAHAAAHgAADgAADgAADgAADAAADAAAHAAAGAB4MAB/4AA/gA"],[16,1.618,0.982,"AAGAAA4AADgAAHAAAOAAAcAAA4AAA4AAB4AAD38AD8+ADwPADwHgDgHgDgDgDgDgDgDgDgDgDwDgBwDgAwHAA4GAAcMAAH4A"],[17,1.588,0.964,"A//gB//gB//ADADACADAAAGAAAGAAAGAAAMAAAMAAAMAAAYAAAYAAAYAAA4AAAwAAAwAABwAABgAABgAADgAADAAADAAAHAA"],[18,1.774,0.982,"AH4AAYMAAwGABwHABwHABwHABwHAB4GAA8MAAeYAAPwAAHwAAH8AAI+AAYeABwPABwHgBwDgBwDgBwDgBwDAA4HAAcOAAP4A"],[19,1.6,1.0,"APwAAYcAAwOABwGABwHADgHADgHgDgDgDgDgDwDgDwDgB4HgB4PgA//AAPnAAAPAAAOAAAeAAAcAAA4AABwAAHgAAeAABwAA"],[10,1.538,1.0,"AH4AAf+AA//AA//gB8PgB8HgB4HwD4HwD4HwD4HwD4HwD4HwD4HwD4HwD4HwD4HwD4HwB4HwB8HgB8PgA//gA//AAf+AAH4A"],[11,2.28,0.95,"AAOAAAeAAA+AAB+AAP+AA/+AA/+AA/+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+AAA+A"],[12,1.487,0.967,"AH8AAf+AA//AB//gB8PwB4HwD4HwD4HwAAHwAAHwAAHwAAPgAAfAAB+AAD8AAH4AAPgAAfAAA+AAB+AAB//wD//wD//wD//w"],[13,1.538,1.0,"AH4AAf+AA//AB//gB8PgD4HgD4HgBwHgAAPgAAfAAD+AAD+AAD/AAAfgAAHwAAHwAAHwD4HwD4HwD8HwB//gA//AAf+AAH4A"],[14,1.425,0.95,"AB+AAB+AAD+AAD+AAH+AAH+AAOeAAeeAAceAA4eAB4eABweADweADgeAHgfAH//wH//wH//wH//wAAeAAAeAAAeAAAeAAAeA"],[15,1.513,0.983,"Af/gA//gA//gA//gA8AAA4AAA4AAA54AB/+AB//AB//gB8PgB4HwAAHwAAHwAAHwAAHwDwHwD4HwD8PgB//gB//AAf+AAP4A"],[16,1.538,1.0,"AH4AAP+AAf/AA//gB8PgB4HgD4AAD4AAD4wAD/+AD//AD//gD8PgD4HwD4HwD4HwD4HwD4HwB4HwB8PgB//gA//AAf+AAH4A"],[17,1.425,0.95,"H//wH//wH//wH//wAAPwAAPgAAfAAAeAAA+AAB8AAB4AAD4AADwAAHwAAHwAAPgAAPgAAPAAAPAAAfAAAfAAAfAAAeAAAeAA"],[18,1.5,1.0,"AH4AAf+AA//AB//gB8PgB4HgB4HgB4HgB8PgA+fAAf+AAf+AA//AB8PgD4HwDwHwDwDwDwHwD4HwD8PwB//gA//AAf+AAP8A"],[19,1.538,1.0,"AH4AAf+AA//AB//AB8PgD4HgD4HwD4HwD4HwD4HwD4HwB8PwB//wA//wAf3wADHwAAHwAAHgD4HgB4PgB//AA/+AAf8AAH4A"],[10,1.553,1.0,"APwAAf8AA8eAA4OABwHABwHADgDADgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgDgBgDgBwHABwHAA4OAA8eAAf8AAP4A"],[11,2.762,0.983,"AAcAAB8AAD8AAH8AAfcAAccAAIcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcA"],[12,1.526,0.983,"AP4AA/+AB8fABgHAAAHgAADgAADgAADgAAHgAAHAAAPAAAOAAAcAAA4AABwAADgAAHAAAOAAAcAAA4AABwAAD//wD//wD//w"],[13,1.553,1.0,"AP4AA/8AD8eABgHAAAHAAAHAAAHAAAHAAAPAAAeAAP4AAP4AAP+AAAPAAAHgAADgAADgAADgAADgAAHgCAHADw+AD/8AA/4A"],[14,1.381,0.983,"AAeAAAeAAA+AAB+AABuAADuAAHOAAGOAAOOAAcOAAYOAA4OAAwOABwOADgOAHAOAH//wH//wH//wAAOAAAOAAAOAAAOAAAOA"],[15,1.611,0.983,"B/+AB/+ABwAABwAABwAABwAABwAABwAABgAAB/wAB/8AB/+AAAPAAAHgAADgAADgAADgAADgAADgAAHgCAPADw+AD/8AA/wA"],[16,1.553,1.0,"AD+AAH+AAfgAAcAAA4AABwAABwAABgAADgAADj4ADv+AD8fAD4HADwHgDgDgDgDgDgDgDgDgBgDgBwHAA4HAA+eAAf8AAH4A"],[17,1.5,0.966,"D//wD//wD//wAADwAADgAADgAAHAAAHAAAOAAAOAAAcAAAcAAA4AAA4AAB4AABwAADwAADgAADgAAHAAAHAAAOAAAOAAAeAA"],[18,1.553,1.0,"AP4AAf8AA8eABwHABwHABwHABwHABwHAA4OAA8eAAf4AAPwAAf8AA4eABwHADgHgDgDgDgDgDgDgDgDgDwHAB8fAA/+AAP4A"],[19,1.553,1.0,"APwAAf8AA8+ABwOABwHADgDADgDgDgDgDgDgDgDgDwHgBwPgB8/gA/7gAPjgAADgAADAAAHAAAHAAAOAAAcAAj8AA/wAA/gA"],[10,1.421,1.0,"AP4AA/+AB8fABwHgDgDgDgDgHABwHABwHABwHABwHABwHABwHABwHABwHABwHABwHABwHABwDgDgDgDgBwHAB+fAA/+AAP4A"],[11,2.409,0.981,"AAOAAA+AAB+AAH+AAPOAAeOAAIOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOAAAOA"],[12,1.559,0.981,"B/4AD/+ADweAAAHAAAHAAAHAAAHAAAHAAAHAAAHAAAOAAAeAAA8AAB4AABwAADgAAHAAAOAAAcAAA4AAB4AADwAAD//gD//g"],[13,1.543,1.0,"B/8AB//ABwPgAADgAADgAADgAADgAADgAADgAAPAAf+AAf+AAA/AAAHgAADwAABwAABwAABwAABwAABwAADgD8fgD//AA/8A"],[14,1.395,0.981,"ADgAAHAAAHAAAPAAAOAAAOAAAcAAAcAAA4AAA4AAA4GABwGABwGADgGADgGADgGAHAPAH//wH//wAAOAAAGAAAGAAAGAAAGA"],[15,1.514,0.981,"B//gB//gBwAABwAABgAABgAABgAABgAABgAABv+AD//AD4HgAADwAABwAABwAABwAABwAABwAABwAADwAAHgD8fAD/+AA/8A"],[16,1.459,1.0,"AH/gAP/gAeAAA4AABwAABwAADgAADgAADgAADn8AD//AD+PgDgDgDgBwDgBwDgBwDgBwDgBwBwBwBwBwA4DgAefAAP+AAH8A"],[17,1.606,0.981,"D//gD//gAADgAADgAADgAAHAAAHAAAOAAAOAAAeAAAcAAAcAAA4AAA4AABwAABwAADgAADgAAHAAAHAAAOAAAOAAAOAAAMAA"],[18,1.385,1.0,"Af8AB//AD4PgDgDwHgBwHABwHABwDABwDgDwBwHgA//AA/+AB8fADwHgHgBwHABwHABwHABwHABwHABwDgDgD+/gB//AAf8A"],[19,1.459,1.0,"AP4AAf+AA8PABwHADwDgDgBgDgBwDgBwDgBwDgBwDwBwB4DwA//wAf/wAHhwAABwAABwAABwAADgAADgAAHABw+AB/8AB/4A"],[10,1.444,1.0,"AP4AAf8AA8eABwPABwHADgDgDgDgHABwHABwHABwHABwHABwHABwHABwHABwHABwHABwDgDgDgDgDwHgBwPAA8eAAf8AAP4A"],[11,2.684,0.981,"AA8AAB8AAH8AAf8AAecAAIcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcAAAcA"],[12,1.7,0.981,"AH4AAf+AA8eAAgHAAADgAADgAADgAADgAADgAAHAAAHAAAOAAAcAAA8AAB4AABwAADgAAHAAAOAAAcAAA4AAB4AAB//gB//g"],[13,1.733,1.0,"APwAA/8AB4eAAgOAAAHAAAHAAAHAAAHAAAOAAAeAAP8AAP4AAA+AAAHAAADAAADgAADgAADgAADgAADgAgHAB4fAA/8AAP4A"],[14,1.342,0.981,"AAOAAAeAAA+AAA+AAB+AADuAADOAAHOAAOOAAMOAAcOAA4OAA4OABwOADgOADgOAH//4H//4H//4AAOAAAOAAAOAAAOAAAOA"],[15,1.645,0.981,"B//AB//ABwAABwAABwAABwAABwAABwAABwAAB/4AB/8AAAfAAAHAAADgAADgAADgAADgAADgAADgAAHADAPAD4+AB/8AAfwA"],[16,1.625,1.0,"AD8AAP/AAeHAA8AAA4AABwAABgAADgAADgAADv4AD/+ADwPADgHADgDgDgDgDgDgDgDgDgDgBwDgBwHAA4HAA8eAAf8AAH4A"],[17,1.786,0.962,"B//AB//AAAHAAAHAAAOAAAOAAAcAAAcAAAcAAA4AAA4AABwAABwAABgAADgAADAAAHAAAHAAAOAAAOAAAcAAAcAAA4AAA4AA"],[18,1.576,1.0,"AP4AAf8AA8eABwPABwHABwHABwHABwHAB4PAA8eAAf8AAP4AA8eAAwGABwDADgDgDgDgDgDgDgDgDgDgBwHAA8eAAf8AAP4A"],[19,1.625,1.0,"APwAAf8AA8+ABwOADwHADgHADgDADgDgDgDgDgDgDgDgBwDgBwHgA//gAPzgAADgAADAAAHAAAHAAAOAAAeABx8AB/4AAfgA"]]);
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='vci.rows.v1',SKEY='vci.set.v2';
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+/* rows saved by the first versions kept the polling centre in "center" */
+let rows=store.get(KEY,[]).map(r=>{if(r.center&&!r.pcName){r.pcName=r.center}delete r.center;return r});
+let set=Object.assign({digits:'auto'},store.get(SKEY,{}));
+let step=1,stream=null,loopT=null,det=null,ocrW=null,ocrP=null,editId=null,busy=false;
+
+/* ---------- helpers ---------- */
+const nd=CardProc.ndig;
+const now=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const msg=(t,k)=>{const m=$('#msg');m.textContent=t;m.dataset.k=k||''};
+const prog=v=>{const p=$('#prog');if(v==null){p.hidden=true}else{p.hidden=false;p.value=v}};
+function ask(text){return new Promise(res=>{const d=$('#dlg');$('#dlgTxt').textContent=text;const done=v=>{d.close();res(v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);d.oncancel=()=>res(false);try{d.showModal()}catch(e){res(true)}})}
+const pause=()=>new Promise(r=>setTimeout(r,0));
+function toCanvas(img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').putImageData(new ImageData(img.data,img.width,img.height),0,0);return c}
+function fromCanvas(c){const d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height);return {width:c.width,height:c.height,data:d.data}}
+function preview(which,img){const f=$(which==='b'?'#pvB':'#pvF');try{const c=toCanvas(CardProc.scaleTo(img,640).img);f.querySelector('img').src=c.toDataURL('image/jpeg',.8);f.hidden=false;$('#prev').hidden=false}catch(e){}}
+
+/* ---------- form ---------- */
+const FIELDS=['card','voter','name','gov','birth','family','reg','pcNum','station','pcName','code'];
+const getForm=()=>{const o={};FIELDS.forEach(k=>o[k]=$('#f-'+k).value.trim());o.cls=(document.querySelector('input[name=cls]:checked')||{}).value||'عام';o.qrVoter=qrVoter;o.ocrVoter=ocrVoter;return o};
+let qrVoter='',ocrVoter='';
+function setField(k,v,force,low){const el=$('#f-'+k);if(!el)return;if(v&&(force||!el.value.trim())){el.value=v;el.classList.toggle('low',!!low)}}
+function setCls(v){const r=document.querySelector(`input[name=cls][value="${v==='خاص'?'خاص':'عام'}"]`);if(r)r.checked=true}
+function matchState(o){const a=o.qrVoter,b=o.ocrVoter;if(!a||!b)return '';return a===b?'متطابقان':'غير متطابقين'}
+function showMatch(){const s=matchState(getForm()),m=$('#match');m.className=s?'match '+(s==='متطابقان'?'ok':'no'):'';m.textContent=s==='متطابقان'?'الوجه والظهر لنفس البطاقة':s?'رقم الناخب في الوجه يختلف عن الظهر':''}
+function clearForm(){FIELDS.forEach(k=>{const el=$('#f-'+k);el.value='';el.classList.remove('low')});setCls('عام');qrVoter='';ocrVoter='';showMatch();editId=null;$('#editTag').hidden=true;$('#saveBtn').textContent='حفظ في الجدول';$('#shot').hidden=true;$('#prev').hidden=true;$('#pvB').hidden=true;$('#pvF').hidden=true;go(1)}
+document.querySelectorAll('#form input[type=text]').forEach(el=>el.addEventListener('input',()=>{el.classList.remove('low');if(el.id==='f-voter'){if(!qrVoter)ocrVoter='';showMatch()}}));
+
+/* ---------- steps and camera ---------- */
+function go(n){step=n;$('#st1').setAttribute('aria-pressed',n===1);$('#st2').setAttribute('aria-pressed',n===2);
+  $('#snapBtn').hidden=!stream;$('#snapBtn').textContent=n===1?'التقط الظهر':'التقط الوجه واقرأ';$('#fileTxt').textContent=n===1?'صوّر الظهر':'صوّر الوجه';
+  if(!stream)$('#ph').textContent=n===1?'اضغط «تشغيل الكاميرا» للمسح الحي، أو «صوّر الظهر» لالتقاط صورة لظهر البطاقة.':'صوّر وجه البطاقة كاملاً، في ضوء جيد ودون لمعة.';
+  if(stream){$('#shot').hidden=true;$('#vid').hidden=false;$('#frame').hidden=false}
+  if(n===2)warmOCR(true).catch(()=>{});
+}
+$('#st1').onclick=()=>go(1);$('#st2').onclick=()=>go(2);
+
+async function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camFail();return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const v=$('#vid');v.srcObject=stream;v.hidden=false;await v.play();
+    $('#ph').hidden=true;$('#frame').hidden=false;$('#camBtn').hidden=true;$('#stopBtn').hidden=false;$('#fileBtn').hidden=true;
+    msg('الكاميرا تعمل. وجّه ظهر البطاقة نحو الإطار.','');go(step);scanLoop();
+  }catch(e){camFail()}
+}
+function camFail(){stream=null;$('#camBtn').hidden=true;$('#fileBtn').hidden=false;$('#ph').hidden=false;$('#ph').textContent='لم تُفتح الكاميرا الحية. اسمح للمتصفح باستخدام الكاميرا لهذا الموقع ثم أعد المحاولة، أو استخدم زر التصوير أدناه.';msg('الكاميرا الحية لم تُفتح، لكن التصوير بزر «صوّر» يعمل.','warn')}
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;clearTimeout(loopT);$('#vid').hidden=true;$('#frame').hidden=true;$('#ph').hidden=false;$('#camBtn').hidden=false;$('#fileBtn').hidden=false;$('#stopBtn').hidden=true;$('#snapBtn').hidden=true;go(step)}
+$('#camBtn').onclick=startCam;$('#stopBtn').onclick=stopCam;
+
+function grab(crop){const v=$('#vid'),W=v.videoWidth,H=v.videoHeight;if(!W)return null;
+  let sx=0,sy=0,sw=W,sh=H;
+  if(crop){const ew=v.clientWidth,eh=v.clientHeight,s=Math.max(ew/W,eh/H),fw=ew*.98,fh=Math.min(eh,fw/1.586*1.15);sw=Math.min(W,fw/s);sh=Math.min(H,fh/s);sx=(W-sw)/2;sy=(H-sh)/2}
+  const c=document.createElement('canvas');c.width=Math.round(sw);c.height=Math.round(sh);c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);return c}
+
+async function scanLoop(){clearTimeout(loopT);if(!stream)return;
+  if(step===1&&!busy){busy=true;const c=grab(false);let r=null;if(c){const im=fromCanvas(c);r=await quickQR(CardProc.scaleTo(im,900).img)}busy=false;
+    if(r){gotQR(r);$('#frame').classList.add('hit');setTimeout(()=>$('#frame').classList.remove('hit'),600);go(2)}}
+  loopT=setTimeout(scanLoop,300)}
+
+/* ---------- QR (back of the card) ---------- */
+function zxQR(img){if(!window.ZXing)return null;const {width:w,height:h,data}=img,lum=new Uint8ClampedArray(w*h);for(let i=0;i<w*h;i++)lum[i]=(data[i*4]*.299+data[i*4+1]*.587+data[i*4+2]*.114)|0;
+  const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  for(const B of [ZXing.HybridBinarizer,ZXing.GlobalHistogramBinarizer]){try{return new ZXing.QRCodeReader().decode(new ZXing.BinaryBitmap(new B(new ZXing.RGBLuminanceSource(lum,w,h))),hints).getText()}catch(e){}}
+  try{const rd=new ZXing.MultiFormatReader();rd.setHints(hints);return rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(lum,w,h)))).getText()}catch(e){}return null}
+function jsq(img){if(!window.jsQR)return null;const r=jsQR(img.data,img.width,img.height,{inversionAttempts:'attemptBoth'});return r?r.data:null}
+async function native(img){if(!('BarcodeDetector' in window))return null;try{if(!det)det=new BarcodeDetector({formats:(await BarcodeDetector.getSupportedFormats())});const r=await det.detect(new ImageData(img.data,img.width,img.height));return r.length?r[0].rawValue:null}catch(e){return null}}
+async function quickQR(img){return (await native(img))||jsq(img)||zxQR(img)}
+/* full search: the card is found and straightened first, then the QR corner is read at a few sizes; last, the whole photo in tiles */
+async function findQR(img,card){
+  if(card){const q=CardProc.crop(card,...CardProc.BACK.qr);for(const s of [1,.7,1.5,.5]){const i=s===1?q:CardProc.upscale(q,s);const r=(await native(i))||jsq(i)||zxQR(i);if(r)return r;await pause()}
+    const r=await quickQR(CardProc.scaleTo(card,1000).img);if(r)return r}
+  const base=CardProc.scaleTo(img,1600).img;let r=await quickQR(CardProc.scaleTo(base,900).img);if(r)return r;
+  for(const [u,v] of [[.5,0],[0,0],[.5,.5],[0,.5],[.25,.25],[.25,0],[.5,.25],[0,.25],[.25,.5]]){const t=CardProc.scaleTo(CardProc.crop(base,u,v,u+.5,v+.5),800).img;r=jsq(t)||zxQR(t);if(r)return r;await pause()}
+  return null}
+function gotQR(t){const raw=nd(t).trim();setField('code',raw,true);const p=CardProc.parseQR(raw);
+  if(p){setField('card',p.card,true);qrVoter=p.voter;const ve=$('#f-voter');if(!ve.value.trim()||ve.value.trim()===ocrVoter)setField('voter',p.voter,true)}else setField('card',raw.replace(/\s/g,''),false);
+  showMatch();const d=findDup({code:raw,card:$('#f-card').value.trim(),voter:qrVoter});
+  if(d)msg(`انتبه: هذه البطاقة موجودة في الجدول (السطر ${d.i}).`,'warn');else msg(p?'قُرئ رمز QR: رقم البطاقة ورقم الناخب. الآن صوّر وجه البطاقة.':'قُرئ الرمز. الآن صوّر وجه البطاقة.','ok')}
+
+/* ---------- OCR (runs inside the phone) ---------- */
+/* warmOCR(true) starts loading quietly in the background; a later warmOCR() shows the progress */
+let ocrQuiet=false;const say=(t,k)=>{if(!ocrQuiet)msg(t,k)},pg=v=>{if(!ocrQuiet)prog(v)};
+function warmOCR(quiet){ocrQuiet=!!quiet&&!ocrP;if(!quiet)ocrQuiet=false;if(!ocrP)ocrP=initOCR().catch(e=>{ocrP=null;if(!ocrQuiet){msg('تعذّر تجهيز قارئ النص: '+(e&&e.message||e),'bad');prog(null)}throw e});return ocrP}
+const ABS=p=>new URL(p,location.href).href;
+/* all OCR files are served from this site (vendor/ and lang/), so after the first visit they come from the phone's cache and work without internet */
+function mkWorker(lang,logger){
+  return Tesseract.createWorker(lang,1,{workerPath:ABS('vendor/worker.min.js'),workerBlobURL:false,corePath:ABS('vendor/core'),langPath:ABS('lang'),cacheMethod:'none',logger})}
+async function initOCR(){
+  if(!window.Tesseract)throw new Error('مكتبة القراءة لم تُحمَّل، أعد فتح الصفحة');
+  say('أجهّز قارئ النص…','');pg(.05);
+  const ar=await mkWorker('ara',m=>{if(m.status==='loading tesseract core')pg(.05+.45*(m.progress||0));else if(m.status==='loading language traineddata'){pg(.5+.4*(m.progress||0));say('أحمّل نموذج اللغة العربية…','')}});
+  const num=await mkWorker('eng');await num.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789/'});
+  ocrW={ar,num};pg(null);return ocrW}
+async function ocr(kind,img){const {ar,num}=ocrW;const c=toCanvas(img);
+  if(kind==='num'){const {data}=await num.recognize(c);return {text:data.text,conf:data.confidence}}
+  await ar.setParameters({tessedit_pageseg_mode:kind==='ar13'?'13':kind==='ar8'?'8':'7'});const {data}=await ar.recognize(c);return {text:data.text,conf:data.confidence}}
+
+/* ---------- one photo: find the card, decide which side it is, read it ---------- */
+async function handle(src,hint){
+  $('#snapBtn').disabled=true;
+  try{
+    msg('أبحث عن البطاقة في الصورة…','');await pause();
+    const img=CardProc.scaleTo(src,2000).img;const n=CardProc.normCard(img);const raw=n&&!n.weak?n.card:CardProc.warp(img,[[0,0],[img.width,0],[img.width,img.height],[0,img.height]],CardProc.CW,CardProc.CH);
+    /* back side: QR. Tried first on the back step, and on the front step too, in case the card was turned over */
+    const back=CardProc.backUpright(raw);
+    const lb=CardProc.looksBack(back);
+    if(hint===1||lb){msg('أبحث عن رمز QR…','');const r=await findQR(img,back);
+      if(r){preview('b',back);gotQR(r);go(2);return}
+      if(lb||!n){msg('لم أجد رمز QR واضحاً. صوّر الظهر مرة ثانية عن قرب وبدون لمعة، أو اكتب الرقم يدوياً.','bad');return}
+      go(2)}
+    const card=CardProc.frontUpright(raw);preview('f',card);
+    await warmOCR();msg('أقرأ وجه البطاقة…','');prog(.1);
+    let done=0;const total=Object.keys(CardProc.FRONT).length;
+    const {out,conf}=await CardProc.readFrontFields(card,async(k,i)=>{const r=await ocr(k,i);return r},{digits:set.digits,onField:()=>prog(.1+.9*(++done)/total)});
+    prog(null);
+    ocrVoter=out.voter||'';
+    for(const k of Object.keys(out)){if(k==='voter'&&qrVoter){continue}setField(k,out[k],true,conf[k]<60)}
+    if(qrVoter&&!$('#f-voter').value.trim())setField('voter',qrVoter,true);
+    showMatch();
+    const ms=matchState(getForm()),d=findDup(getForm(),editId),lows=Object.keys(out).filter(k=>out[k]&&conf[k]<60).length;
+    if(!Object.values(out).some(Boolean)){msg('لم أقرأ نصاً واضحاً. صوّر الوجه كاملاً في ضوء جيد وأعد المحاولة.','bad');return}
+    if(d)msg(`انتبه: يبدو أن هذه البطاقة محفوظة سابقاً (السطر ${d.i}). راجع ثم احفظ.`,'warn');
+    else if(ms==='غير متطابقين')msg('رقم الناخب المقروء من الوجه يختلف عن رمز QR في الظهر. تأكد أن الوجه والظهر لنفس البطاقة، أو صحّح الرقم.','warn');
+    else msg(lows?`راجع الحقول ذات الإطار البرتقالي (${lows})، ثم اضغط «حفظ في الجدول».`:'راجع الحقول ثم اضغط «حفظ في الجدول».',lows?'warn':'ok');
+  }catch(e){prog(null);msg('تعذّرت القراءة: '+(e&&e.message||e),'bad')}
+  finally{$('#snapBtn').disabled=false}}
+
+$('#snapBtn').onclick=()=>{const c=grab(true);if(!c)return;showShot(c);handle(fromCanvas(c),step)};
+function showShot(c){try{$('#shot').src=c.toDataURL('image/jpeg',.8);$('#shot').hidden=false}catch(e){}}
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let bmp;try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(err){try{bmp=await createImageBitmap(f)}catch(e2){msg('لم أستطع فتح الصورة.','bad');return}}
+  const c=document.createElement('canvas');const s=Math.min(1,2400/Math.max(bmp.width,bmp.height));c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  $('#ph').hidden=true;showShot(c);handle(fromCanvas(c),step)};
+
+/* ---------- table ---------- */
+function findDup(o,skip){for(let i=0;i<rows.length;i++){const r=rows[i];if(r.id===skip)continue;if((o.code&&r.code===o.code)||(o.card&&r.card===o.card)||(o.voter&&r.voter===o.voter))return {i:i+1,r}}return null}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const fold=s=>nd(String(s||'')).replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+function render(){
+  const q=fold($('#q').value.trim());$('#cnt').textContent=rows.length;
+  const seen={};rows.forEach(r=>{[r.card,r.voter,r.code].forEach(v=>{if(v)seen[v]=(seen[v]||0)+1})});
+  const list=rows.map((r,i)=>({r,i})).filter(({r})=>!q||[r.voter,r.name,r.pcName,r.pcNum,r.card,r.code,r.gov].some(v=>fold(v).includes(q)));
+  $('#tb').innerHTML=list.slice().reverse().map(({r,i})=>{const dup=[r.card,r.voter,r.code].some(v=>v&&seen[v]>1);const ms=matchState(r);
+    return `<tr class="${dup?'dup':''}"><td class="n">${i+1}</td><td class="n">${esc(r.card)}</td><td class="n">${esc(r.voter)}</td><td>${esc(r.name)}</td><td>${esc([r.pcNum,r.pcName].filter(Boolean).join(' '))}</td><td class="n">${esc(r.station)}</td><td>${esc(r.cls)}</td><td>${esc(ms)}</td><td><button class="x" data-e="${esc(r.id)}">تعديل</button> <button class="x" data-d="${esc(r.id)}">حذف</button></td></tr>`}).join('');
+  $('#empty').hidden=rows.length>0;$('#empty').textContent=rows.length?'':'لا توجد بطاقات بعد. أول بطاقة تحفظها ستظهر هنا.';
+  if(rows.length&&!list.length){$('#empty').hidden=false;$('#empty').textContent='لا نتائج لهذا البحث.'}
+}
+function persist(){if(!store.set(KEY,rows))msg('تنبيه: هذا المتصفح لا يحفظ الجدول بعد إغلاق الصفحة، صدّره إلى Excel قبل الخروج.','warn');render()}
+$('#form').onsubmit=async e=>{e.preventDefault();const o=getForm();
+  if(!o.voter&&!o.card&&!o.code&&!o.name){msg('الحقول فارغة. امسح البطاقة أو اكتب رقماً على الأقل.','bad');return}
+  if(matchState(o)==='غير متطابقين'&&!(await ask('رقم الناخب في الوجه يختلف عن رمز QR في الظهر. أحفظ البطاقة هكذا؟')))return;
+  const d=findDup(o,editId);if(d&&!(await ask(`هذه البطاقة تشبه السطر ${d.i} في الجدول (${d.r.name||d.r.card||d.r.voter}). أحفظها مرة أخرى؟`)))return;
+  if(editId){const r=rows.find(x=>x.id===editId);if(r)Object.assign(r,o);msg('حُدّث السطر.','ok')}
+  else{rows.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:now()},o));msg(`حُفظت البطاقة رقم ${rows.length}. امسح البطاقة التالية.`,'ok')}
+  persist();clearForm()};
+$('#clearBtn').onclick=()=>{clearForm();msg('','')};
+$('#tb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.d){const r=rows.find(x=>x.id===b.dataset.d);if(r&&await ask(`حذف هذا السطر؟ ${r.name||r.card||r.voter||''}`)){rows=rows.filter(x=>x!==r);persist()}}
+  if(b.dataset.e){const r=rows.find(x=>x.id===b.dataset.e);if(!r)return;FIELDS.forEach(k=>{const el=$('#f-'+k);el.value=r[k]||'';el.classList.remove('low')});setCls(r.cls);qrVoter=r.qrVoter||'';ocrVoter=r.ocrVoter||'';showMatch();editId=r.id;$('#editTag').hidden=false;$('#saveBtn').textContent='حفظ التعديل';$('#f-card').focus();scrollTo({top:$('#form').getBoundingClientRect().top+scrollY-80,behavior:'smooth'})}};
+$('#q').oninput=render;
+$('#digits').value=set.digits;$('#digits').onchange=e=>{set.digits=e.target.value;store.set(SKEY,set)};
+$('#wipeBtn').onclick=async()=>{if(!rows.length)return;if(await ask(`سيُحذف كل الجدول (${rows.length} بطاقة). هل صدّرته إلى Excel؟ متابعة الحذف؟`)){rows=[];persist();msg('حُذف الجدول.','')}};
+
+/* ---------- export ---------- */
+const HEAD=['ت','رقم البطاقة','رقم الناخب','الاسم الثلاثي','المحافظة','تاريخ التولد','رقم العائلة','رقم مركز التسجيل','رقم مركز الاقتراع','اسم مركز الاقتراع','المحطة','التصنيف','الوجه والظهر','نص رمز QR','وقت الجرد'];
+const aoa=()=>[HEAD,...rows.map((r,i)=>[i+1,r.card,r.voter,r.name,r.gov,r.birth,r.family,r.reg,r.pcNum,r.pcName,r.station,r.cls,matchState(r),r.code,r.t])];
+let dl=null;
+
+$('#xlsBtn').onclick=async()=>{
+  if(!rows.length){msg('الجدول فارغ.','bad');return}
+  if(!window.XLSX){msg('مكتبة Excel لم تُحمَّل. استخدم «نسخ الجدول» والصقه في Excel.','bad');return}
+  const ws=XLSX.utils.aoa_to_sheet(aoa());ws['!cols']=[5,13,11,26,16,12,10,10,10,30,7,7,12,22,17].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});const name=`جرد-البطاقات-${now().slice(0,10)}.xlsx`;
+  if(dl){try{await dl.save({filename:name,data:new Blob([buf])});msg('صُدّر الملف.','ok')}catch(e){msg(e&&e.code==='declined'?'أُلغي التصدير.':'تعذّر الحفظ هنا. استخدم «نسخ الجدول» والصقه في Excel.','bad')}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg('إذا لم يبدأ التنزيل، استخدم «نسخ الجدول» والصقه في Excel.','')}catch(e){msg('التنزيل غير مسموح هنا. استخدم «نسخ الجدول».','bad')}};
+$('#copyBtn').onclick=async()=>{if(!rows.length){msg('الجدول فارغ.','bad');return}
+  const tsv=aoa().map(r=>r.map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(tsv);msg('نُسخ الجدول. افتح Excel والصقه في الخلية A1.','ok')}catch(e){msg('النسخ غير مسموح هنا.','bad')}};
+
+render();go(1);
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
