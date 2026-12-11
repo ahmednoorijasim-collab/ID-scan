@@ -4,10 +4,12 @@ name: Build Android APK
 # GitHub Release. The page files in the repository root are copied into the
 # app, so the app works with no internet.
 #
-# Signing: if the repository secrets SIGNING_KEYSTORE_B64 (a PKCS#12 keystore,
-# base64) and SIGNING_KEYSTORE_PASSWORD exist, they are used, so new versions
-# install over old ones. Without them a new key is made for each build, and a
-# new version only installs after the old app is removed.
+# Signing: if the repository secret SIGNING_PASSPHRASE exists (20+ characters),
+# the signing key is made from it (android/signing/derive_key.py), the same key
+# every build, so new versions install over old ones and keep the table.
+# Without it a temporary key is made, and a new version only installs after the
+# old app is removed.
+
 on:
   push:
     branches: [main]
@@ -49,30 +51,29 @@ jobs:
 
       - name: Sign the APK
         env:
-          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
+        shell: bash
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          echo "build-tools: $BT"
-          mkdir -p "$RUNNER_TEMP/sign"
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            echo "Using the saved signing key"
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sign/ks.p12"
-            export PASS="$KS_PASS"
+          SIGN_DIR="$RUNNER_TEMP/sign"
+          mkdir -p "$SIGN_DIR" out
+          export PASS=$(openssl rand -hex 16)
+          if [ -n "$SIGNING_PASSPHRASE" ]; then
+            pip install --quiet "cryptography>=42"
+            python3 android/signing/derive_key.py "$SIGN_DIR/ks.p12" "$PASS"
+            echo "::notice::Signed with the fixed key (from SIGNING_PASSPHRASE)"
           else
-            echo "No saved signing key: making a temporary one"
-            export PASS=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore "$RUNNER_TEMP/sign/ks.p12" -storetype PKCS12 \
+            keytool -genkeypair -keystore "$SIGN_DIR/ks.p12" -storetype PKCS12 \
               -storepass "$PASS" -keypass "$PASS" -alias idscan -keyalg RSA -keysize 2048 \
               -validity 14600 -dname "CN=ID Scan, C=IQ"
+            echo "::warning::No SIGNING_PASSPHRASE secret: signed with a temporary key"
           fi
-          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/sign/aligned.apk"
-          mkdir -p out
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/sign/ks.p12" --ks-pass env:PASS \
-            --out out/IDScan.apk "$RUNNER_TEMP/sign/aligned.apk"
-          "$BT/apksigner" verify --verbose --print-certs out/IDScan.apk
-          rm -rf "$RUNNER_TEMP/sign"
-        shell: bash
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$SIGN_DIR/aligned.apk"
+          "$BT/apksigner" sign --ks "$SIGN_DIR/ks.p12" --ks-pass env:PASS \
+            --out out/IDScan.apk "$SIGN_DIR/aligned.apk"
+          "$BT/apksigner" verify --print-certs out/IDScan.apk > certs.txt
+          echo "::notice::$(grep -m1 'SHA-256 digest' certs.txt)"
+          rm -f "$SIGN_DIR/ks.p12" "$SIGN_DIR/aligned.apk"
 
       - name: Check the APK
         shell: bash
