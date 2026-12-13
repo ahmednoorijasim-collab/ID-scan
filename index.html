@@ -38,6 +38,7 @@ h2{font-size:19px;margin:0 0 10px}
 .view img{object-fit:contain;background:#0d0a12}
 .frame{position:absolute;width:90%;aspect-ratio:1.586;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(13,10,18,.45);pointer-events:none}
 .frame.hit{border-color:var(--amb)}
+.frame.hold{border-color:#3fbf6f}
 .ph{position:relative;color:#d9d0e6;text-align:center;padding:20px;font-size:15px;max-width:30ch}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 button,.btn{font:inherit;font-weight:600;min-height:46px;padding:8px 16px;border-radius:10px;border:0;cursor:pointer;background:var(--vio2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -159,6 +160,7 @@ input.low{border-color:var(--amb);background:color-mix(in srgb,var(--amb) 10%,va
       <div class="fields" style="margin-top:8px">
         <div><label for="digits">الأرقام المطبوعة على وجه البطاقة</label>
           <select id="digits"><option value="auto">تلقائي (إنجليزية أو عربية)</option><option value="en">إنجليزية 0123</option><option value="ar">عربية ٠١٢٣</option></select></div>
+        <div><label><input type="checkbox" id="autoCap"> التقاط الوجه تلقائياً بالكاميرا الحية</label></div>
         <div><span style="font-size:14px;font-weight:600;display:block;margin-bottom:3px">مسح كل الجدول</span><button id="wipeBtn" type="button">حذف كل السطور</button></div>
       </div>
     </details>
@@ -298,8 +300,9 @@ function stationDigits(img){if(!img)return {text:'',score:9};const w=img.width,h
 const clean=t=>String(t||'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ًٌٍَُِّْـ]/g,'').replace(/ی/g,'ي').replace(/ک/g,'ك').replace(/[.،,:;|_~«»"'`]+/g,' ').replace(/\s+/g,' ').trim();
 const ndig=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 async function readFrontFields(card,ocr,opt){opt=opt||{};const out={},conf={};
-  for(const [k,f] of Object.entries(FRONT)){if(opt.onField)opt.onField(k);const raw=inkAuto(crop(card,...f.box));const t=tight(raw,48,128);if(!t){out[k]='';conf[k]=0;continue}
-    if(f.kind==='text'){const tw=widenGaps(t,.2,.7);let best={v:'',c:-1};for(const m of ['ar','ar13']){const r=await ocr(m,tw);const v=clean(r.text);if(v&&r.conf>best.c)best={v,c:r.conf}}
+  /* Arabic lines (name, governorate, centre name, station) use the Arabic reader; numbers use the digit reader. The two run side by side. */
+  async function one(k,f){const raw=inkAuto(crop(card,...f.box));const t=tight(raw,48,128);if(!t){out[k]='';conf[k]=0;return}
+    if(f.kind==='text'){const tw=widenGaps(t,.2,.7);let best={v:'',c:-1};for(const m of ['ar','ar13']){const r=await ocr(m,tw);const v=clean(r.text);if(v&&r.conf>best.c)best={v,c:r.conf};if(best.c>=72)break}
       let v=best.v,c=Math.max(0,best.c);
       v=fixWords(v);if(k==='gov')v=fixGov(v);if(k==='name')v=fixName(v);out[k]=v;conf[k]=c}
     else if(f.kind==='station'){const a=stationDigits(t);let v=a.score<.3?a.text:'';let c=v?Math.round(100-a.score*200):0;if(!v){const r=await ocr('arline',t);v=ndig(r.text).replace(/\D/g,'');c=r.conf}out[k]=v;conf[k]=c}
@@ -308,7 +311,11 @@ async function readFrontFields(card,ocr,opt){opt=opt||{};const out={},conf={};
       if(opt.digits==='ar'||a.latin<.5){if(a.text&&a.score<.2&&f.kind!=='date'){v=a.text;c=Math.round(100-a.score*200)}}
       else if(v&&f.kind!=='date'&&a.text===v)c=Math.max(c,95);
       else if((!v||c<50)&&f.kind!=='date'&&a.score<.15){v=a.text;c=Math.round(100-a.score*300)}
-      out[k]=v;conf[k]=c}}
+      out[k]=v;conf[k]=c}
+    if(opt.onField)opt.onField(k)}
+  const E=Object.entries(FRONT),ar=E.filter(([,f])=>f.kind==='text'||f.kind==='station'),nm=E.filter(([,f])=>!(f.kind==='text'||f.kind==='station'));
+  const run=async list=>{for(const [k,f] of list){await one(k,f);await new Promise(r=>setTimeout(r,0))}};
+  await Promise.all([run(ar),run(nm)]);
   return {out,conf}}
 /* splits a tight line image into word images at wide gaps, right to left (Arabic order) */
 function splitWords(img,gapF){gapF=gapF||.2;const w=img.width,h=img.height,d=img.data,col=new Uint8Array(w);for(let x=0;x<w;x++)for(let y=0;y<h;y++)if(d[(y*w+x)*4]<128){col[x]=1;break}
@@ -350,8 +357,8 @@ const KEY='vci.rows.v1',SKEY='vci.set.v2';
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 /* rows saved by the first versions kept the polling centre in "center" */
 let rows=store.get(KEY,[]).map(r=>{if(r.center&&!r.pcName){r.pcName=r.center}delete r.center;return r});
-let set=Object.assign({digits:'auto'},store.get(SKEY,{}));
-let step=1,stream=null,loopT=null,det=null,ocrW=null,ocrP=null,editId=null,busy=false;
+let set=Object.assign({digits:'auto',auto:true},store.get(SKEY,{}));
+let step=1,stream=null,loopT=null,det=null,ocrW=null,ocrP=null,editId=null,busy=false,frontRead=false;
 
 /* ---------- helpers ---------- */
 const nd=CardProc.ndig;
@@ -376,13 +383,13 @@ function clearForm(){FIELDS.forEach(k=>{const el=$('#f-'+k);el.value='';el.class
 document.querySelectorAll('#form input[type=text]').forEach(el=>el.addEventListener('input',()=>{el.classList.remove('low');if(el.id==='f-voter'){if(!qrVoter)ocrVoter='';showMatch()}}));
 
 /* ---------- steps and camera ---------- */
-function go(n){step=n;$('#st1').setAttribute('aria-pressed',n===1);$('#st2').setAttribute('aria-pressed',n===2);
+function go(n){if(n!==step||n===1)afReset();step=n;$('#st1').setAttribute('aria-pressed',n===1);$('#st2').setAttribute('aria-pressed',n===2);
   $('#snapBtn').hidden=!stream;$('#snapBtn').textContent=n===1?'التقط الظهر':'التقط الوجه واقرأ';$('#fileTxt').textContent=n===1?'صوّر الظهر':'صوّر الوجه';
   if(!stream)$('#ph').textContent=n===1?'اضغط «تشغيل الكاميرا» للمسح الحي، أو «صوّر الظهر» لالتقاط صورة لظهر البطاقة.':'صوّر وجه البطاقة كاملاً، في ضوء جيد ودون لمعة.';
   if(stream){$('#shot').hidden=true;$('#vid').hidden=false;$('#frame').hidden=false}
   if(n===2)warmOCR(true).catch(()=>{});
 }
-$('#st1').onclick=()=>go(1);$('#st2').onclick=()=>go(2);
+$('#st1').onclick=()=>go(1);$('#st2').onclick=()=>{afReset();go(2)};
 
 async function startCam(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camFail();return}
@@ -405,7 +412,29 @@ function grab(crop){const v=$('#vid'),W=v.videoWidth,H=v.videoHeight;if(!W)retur
 async function scanLoop(){clearTimeout(loopT);if(!stream)return;
   if(step===1&&!busy){busy=true;const c=grab(false);let r=null;if(c){const im=fromCanvas(c);r=await quickQR(CardProc.scaleTo(im,900).img)}busy=false;
     if(r){gotQR(r);$('#frame').classList.add('hit');setTimeout(()=>$('#frame').classList.remove('hit'),600);go(2)}}
-  loopT=setTimeout(scanLoop,300)}
+  else if(step===2&&!busy&&set.auto&&!af.done){busy=true;try{await autoFront()}catch(e){}busy=false}
+  loopT=setTimeout(scanLoop,step===2?200:300)}
+
+/* ---------- auto capture of the card front (live camera, step 2) ----------
+   The card is looked for in each frame. When it fills enough of the view, stays still for a moment
+   and the frame is as sharp as the best one seen, that frame is taken and read, with no button. */
+let af={q:null,still:0,best:0,done:false};
+function afReset(){af={q:null,still:0,best:0,done:false};frontRead=false;$('#frame').classList.remove('hold')}
+function sharpness(img){const w=img.width,h=img.height,d=img.data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  let s=0,s2=0,n=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,L=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];s+=L;s2+=L*L;n++}const m=s/n;return s2/n-m*m}
+async function autoFront(){
+  const c=grab(false);if(!c)return;const sm=CardProc.scaleTo(fromCanvas(c),640).img;const f=CardProc.findCard(sm);
+  if(!f||f.weak||f.frac<.1){af.q=null;af.still=0;$('#frame').classList.remove('hold');return}
+  if(f.frac<.17){af.q=null;af.still=0;$('#frame').classList.remove('hold');msg('قرّب البطاقة من الكاميرا حتى تملأ الإطار.','');return}
+  const q=f.quad,W=sm.width;let mv=1;if(af.q)mv=Math.max(...q.map((p,i)=>Math.hypot(p[0]-af.q[i][0],p[1]-af.q[i][1])))/W;af.q=q;
+  const sh=sharpness(CardProc.warp(sm,q,480,302));af.best=Math.max(af.best*.95,sh);
+  af.still=mv<.02?af.still+1:0;$('#frame').classList.add('hold');
+  if(af.still<2){msg('ثبّت وجه البطاقة داخل الإطار لحظة…','');return}
+  if(sh<af.best*.75)return;
+  af.done=true;frontRead=false;$('#frame').classList.remove('hold');$('#frame').classList.add('hit');setTimeout(()=>$('#frame').classList.remove('hit'),600);
+  const full=grab(false);if(!full){af.done=false;return}
+  showShot(full);await handle(fromCanvas(full),2);
+  if(!frontRead&&step===2)af.done=false}
 
 /* ---------- QR (back of the card) ---------- */
 function zxQR(img){if(!window.ZXing)return null;const {width:w,height:h,data}=img,lum=new Uint8ClampedArray(w*h);for(let i=0;i<w*h;i++)lum[i]=(data[i*4]*.299+data[i*4+1]*.587+data[i*4+2]*.114)|0;
@@ -425,7 +454,7 @@ async function findQR(img,card){
 function gotQR(t){const raw=nd(t).trim();setField('code',raw,true);const p=CardProc.parseQR(raw);
   if(p){setField('card',p.card,true);qrVoter=p.voter;const ve=$('#f-voter');if(!ve.value.trim()||ve.value.trim()===ocrVoter)setField('voter',p.voter,true)}else setField('card',raw.replace(/\s/g,''),false);
   showMatch();const d=findDup({code:raw,card:$('#f-card').value.trim(),voter:qrVoter});
-  if(d)msg(`انتبه: هذه البطاقة موجودة في الجدول (السطر ${d.i}).`,'warn');else msg(p?'قُرئ رمز QR: رقم البطاقة ورقم الناخب. الآن صوّر وجه البطاقة.':'قُرئ الرمز. الآن صوّر وجه البطاقة.','ok')}
+  if(d)msg(`انتبه: هذه البطاقة موجودة في الجدول (السطر ${d.i}).`,'warn');else msg((p?'قُرئ رمز QR: رقم البطاقة ورقم الناخب. ':'قُرئ الرمز. ')+(stream&&set.auto?'الآن اقلب البطاقة ووجّه وجهها للكاميرا، تُلتقط تلقائياً.':'الآن صوّر وجه البطاقة.'),'ok')}
 
 /* ---------- OCR (runs inside the phone) ---------- */
 /* warmOCR(true) starts loading quietly in the background; a later warmOCR() shows the progress */
@@ -466,7 +495,7 @@ async function handle(src,hint){
     ocrVoter=out.voter||'';
     for(const k of Object.keys(out)){if(k==='voter'&&qrVoter){continue}setField(k,out[k],true,conf[k]<60)}
     if(qrVoter&&!$('#f-voter').value.trim())setField('voter',qrVoter,true);
-    showMatch();
+    showMatch();frontRead=true;
     const ms=matchState(getForm()),d=findDup(getForm(),editId),lows=Object.keys(out).filter(k=>out[k]&&conf[k]<60).length;
     if(!Object.values(out).some(Boolean)){msg('لم أقرأ نصاً واضحاً. صوّر الوجه كاملاً في ضوء جيد وأعد المحاولة.','bad');return}
     if(d)msg(`انتبه: يبدو أن هذه البطاقة محفوظة سابقاً (السطر ${d.i}). راجع ثم احفظ.`,'warn');
@@ -508,7 +537,7 @@ $('#tb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.d){const r=rows.find(x=>x.id===b.dataset.d);if(r&&await ask(`حذف هذا السطر؟ ${r.name||r.card||r.voter||''}`)){rows=rows.filter(x=>x!==r);persist()}}
   if(b.dataset.e){const r=rows.find(x=>x.id===b.dataset.e);if(!r)return;FIELDS.forEach(k=>{const el=$('#f-'+k);el.value=r[k]||'';el.classList.remove('low')});setCls(r.cls);qrVoter=r.qrVoter||'';ocrVoter=r.ocrVoter||'';showMatch();editId=r.id;$('#editTag').hidden=false;$('#saveBtn').textContent='حفظ التعديل';$('#f-card').focus();scrollTo({top:$('#form').getBoundingClientRect().top+scrollY-80,behavior:'smooth'})}};
 $('#q').oninput=render;
-$('#digits').value=set.digits;$('#digits').onchange=e=>{set.digits=e.target.value;store.set(SKEY,set)};
+$('#digits').value=set.digits;$('#autoCap').checked=set.auto;$('#autoCap').onchange=e=>{set.auto=e.target.checked;store.set(SKEY,set);afReset()};$('#digits').onchange=e=>{set.digits=e.target.value;store.set(SKEY,set)};
 $('#wipeBtn').onclick=async()=>{if(!rows.length)return;if(await ask(`سيُحذف كل الجدول (${rows.length} بطاقة). هل صدّرته إلى Excel؟ متابعة الحذف؟`)){rows=[];persist();msg('حُذف الجدول.','')}};
 
 /* ---------- export ---------- */
@@ -531,6 +560,8 @@ $('#copyBtn').onclick=async()=>{if(!rows.length){msg('الجدول فارغ.','b
   try{await navigator.clipboard.writeText(tsv);msg('نُسخ الجدول. افتح Excel والصقه في الخلية A1.','ok')}catch(e){msg('النسخ غير مسموح هنا.','bad')}};
 
 render();go(1);
+/* the camera starts by itself when the app opens, or in a browser where camera access was already allowed */
+if(window.AndroidBridge)startCam();else if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'camera'}).then(p=>{if(p.state==='granted')startCam()}).catch(()=>{});
 }
 </script>
 <script>if('serviceWorker' in navigator&&!window.AndroidBridge)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
