@@ -81,7 +81,7 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging out/IDScan.apk > badging.txt
           fail=0
-          grep -q "package: name='com.ahmednoori.idscan'" badging.txt || { echo "::error::wrong package name"; fail=1; }
+          grep -q "package: name='com.ahmednoori.cardinventory'" badging.txt || { echo "::error::wrong package name"; fail=1; }
           grep -q "uses-permission: name='android.permission.CAMERA'" badging.txt || { echo "::error::camera permission missing"; fail=1; }
           if grep -q "android.permission.INTERNET" badging.txt; then echo "::error::INTERNET permission found"; fail=1; fi
           echo "::notice::$(grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:)" badging.txt | tr '\n' ' ')"
